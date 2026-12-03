@@ -216,6 +216,7 @@
       value_labels = "value-labels",
       missing_codes = "_missing_codes.yml",
       variable_groups = "_variable_groups.yml",
+      derivations = "derivations.R",
       css = "css",
       surveys = "surveys"
     ),
