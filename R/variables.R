@@ -58,7 +58,7 @@
 #' **Additional requirements by type:**
 #' - Factor variables: `value_label_id` (reference to value label set)
 #' - Control variables: `variable_role` must be "parameter"
-#' - Generated variables: `variable_role` must be "generated", requires `derivation_method`
+#' - Generated variables: `variable_role` must be "generated", requires `derivation_method`; optional `derived_from` (source variable IDs) and `derivation_fun` (name of the function in the derivations file that computes it; see [qt_derive()])
 #' - Restricted variables: `restriction_reason` required if `restricted_access = TRUE`
 #' - Multi-part questions: `creates_variables` and `variable_parts` required if response_type is "select_all", "ranking", or "loop"
 #'
