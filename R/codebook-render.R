@@ -15,6 +15,8 @@
 #   .qt-meta              type / group / universe line
 #     .qt-meta-item .qt-storage-type | .qt-vargroup | .qt-universe
 #   .qt-question-text, .qt-option-of, .qt-options, .qt-needs-compilation
+#   .qt-constructed       generated variable (entry modifier and meta tag)
+#   .qt-derivation, .qt-derived-from, .qt-derivation-script, .qt-see-also
 #   .qt-response-counts   with .qt-count-valid | .qt-count-coded | .qt-count-na
 #   table.qt-response-table      rows .qt-response-row | .qt-unlabeled-row |
 #                                .qt-missing-row
@@ -103,7 +105,12 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
 #   without a vargroup come last under "Other variables".
 .qt_group_entries <- function(entries, group_by = "none") {
   if (!identical(group_by, "vargroup")) {
-    return(list(list(name = NULL, entries = entries)))
+    gen <- vapply(entries, function(e) isTRUE(e[["generated"]]), logical(1))
+    if (!any(gen)) return(list(list(name = NULL, entries = entries)))
+    groups <- list()
+    if (any(!gen)) groups <- list(list(name = NULL, entries = entries[!gen]))
+    return(c(groups, list(list(name = "Constructed Variables",
+                                entries = entries[gen]))))
   }
 
   # Entries labelled from the project's variable-groups file (see
@@ -149,6 +156,58 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
 
 .qt_css_class <- function(prefix, x) {
   paste0(prefix, gsub("[^A-Za-z0-9]+", "-", as.character(x)))
+}
+
+
+# Derivation links ------------------------------------------------------------
+
+# Internal: add derivation cross-references to entries
+#
+# Generated entries get `derived_from` (source IDs) and `derived_from_link`
+# (TRUE where the source is in the document). Every entry that a generated
+# variable is derived from gets `see_also` (the generated IDs) and
+# `see_also_link`. `sources` is a named list (generated ID -> derived_from) to
+# use instead of the generated entries, e.g. the project's genbank when the
+# document itself has no generated variables.
+.qt_link_derivations <- function(entries, sources = NULL) {
+  ids <- vapply(entries, function(e) as.character(e[["variable_id"]]), character(1))
+
+  if (is.null(sources)) {
+    gen <- entries[vapply(entries, function(e) isTRUE(e[["generated"]]), logical(1))]
+    sources <- stats::setNames(
+      lapply(gen, function(e) as.character(unlist(e[["derived_from"]]))),
+      vapply(gen, function(e) as.character(e[["variable_id"]]), character(1)))
+  }
+
+  for (i in seq_along(entries)) {
+    df <- as.character(unlist(entries[[i]][["derived_from"]]))
+    if (length(df) > 0) {
+      entries[[i]]$derived_from      <- df
+      entries[[i]]$derived_from_link <- df %in% ids
+    }
+    hit <- vapply(sources, function(s) ids[i] %in% s, logical(1))
+    sa  <- setdiff(names(sources)[hit], ids[i])
+    if (length(sa) > 0) {
+      entries[[i]]$see_also      <- sa
+      entries[[i]]$see_also_link <- sa %in% ids
+    }
+  }
+  entries
+}
+
+# Internal: variable IDs as HTML, linked to their entries where `link` is TRUE
+.qt_html_id_links <- function(ids, link = rep(FALSE, length(ids))) {
+  link <- rep_len(as.logical(link %||% FALSE), length(ids))
+  code <- paste0("<code>", .qt_esc(ids), "</code>")
+  paste(ifelse(link, paste0("<a href=\"#", .qt_esc(ids), "\">", code, "</a>"),
+               code), collapse = ", ")
+}
+
+# Internal: variable IDs as Markdown, linked where `link` is TRUE
+.qt_md_id_links <- function(ids, link = rep(FALSE, length(ids))) {
+  link <- rep_len(as.logical(link %||% FALSE), length(ids))
+  code <- paste0("`", ids, "`")
+  paste(ifelse(link, paste0("[", code, "](#", ids, ")"), code), collapse = ", ")
 }
 
 
@@ -235,6 +294,8 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
     meta <- c(meta, paste0("<span class=\"qt-meta-item qt-vargroup\">",
                            "<span class=\"qt-meta-label\">Group:</span> <code>",
                            .qt_esc(e[["vargroup"]]), "</code></span>"))
+  if (isTRUE(e[["generated"]]))
+    meta <- c(meta, "<span class=\"qt-meta-item qt-constructed\">Constructed</span>")
   if (has_text(e[["universe"]]))
     meta <- c(meta, paste0("<span class=\"qt-meta-item qt-universe\">",
                            "<span class=\"qt-meta-label\">Universe:</span> ",
@@ -254,6 +315,18 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
     add(paste0("<p class=\"qt-options\">Option variables: ",
                paste0("<code>", .qt_esc(e[["options"]]), "</code>",
                       collapse = ", "), "</p>"))
+
+  # Derivation (generated variables)
+  if (has_text(e[["derivation_method"]]))
+    add(paste0("<p class=\"qt-derivation\"><strong>Derivation:</strong> ",
+               .qt_esc(e[["derivation_method"]]), "</p>"))
+  if (length(e[["derived_from"]]) > 0)
+    add(paste0("<p class=\"qt-derived-from\"><strong>Derived from:</strong> ",
+               .qt_html_id_links(e[["derived_from"]], e[["derived_from_link"]]),
+               "</p>"))
+  if (has_text(e[["derivation_script"]]))
+    add(paste0("<p class=\"qt-derivation-script\"><strong>Derivation script:</strong> <code>",
+               .qt_esc(e[["derivation_script"]]), "</code></p>"))
 
   # Value labels (dictionary)
   vl <- e[["value_labels"]]
@@ -294,6 +367,11 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
     }
   }
 
+  # See also (variables derived from this one)
+  if (length(e[["see_also"]]) > 0)
+    add(paste0("<p class=\"qt-see-also\"><strong>See also:</strong> ",
+               .qt_html_id_links(e[["see_also"]], e[["see_also_link"]]), "</p>"))
+
   # Surveys used, source, note
   if (is.null(status) && !is.null(e[["surveys_used"]]) && length(e[["surveys_used"]]) > 0)
     add(paste0("<p class=\"qt-surveys-used\"><strong>Surveys used:</strong> ",
@@ -330,6 +408,8 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
   meta <- paste0("**Type:** `", e[["storage_type"]] %||% "unclassified", "`")
   if (has_text(e[["vargroup"]]))
     meta <- paste0(meta, "   **Group:** `", e[["vargroup"]], "`")
+  if (isTRUE(e[["generated"]]))
+    meta <- paste0(meta, "   **Constructed**")
   if (has_text(e[["universe"]]))
     meta <- paste0(meta, "   **Universe:** ", .qt_md_esc(e[["universe"]]))
   add(meta, "")
@@ -340,6 +420,13 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
   if (!is.null(e[["options"]]))
     add(paste0("**Option variables:** ",
                paste0("`", e[["options"]], "`", collapse = ", ")), "")
+  if (has_text(e[["derivation_method"]]))
+    add(paste0("**Derivation:** ", .qt_md_esc(e[["derivation_method"]])), "")
+  if (length(e[["derived_from"]]) > 0)
+    add(paste0("**Derived from:** ",
+               .qt_md_id_links(e[["derived_from"]], e[["derived_from_link"]])), "")
+  if (has_text(e[["derivation_script"]]))
+    add(paste0("**Derivation script:** `", e[["derivation_script"]], "`"), "")
 
   vl <- e[["value_labels"]]
   if (!is.null(vl) && length(vl$values) > 0) {
@@ -387,6 +474,9 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
     }
   }
 
+  if (length(e[["see_also"]]) > 0)
+    add(paste0("**See also:** ",
+               .qt_md_id_links(e[["see_also"]], e[["see_also_link"]])), "")
   if (is.null(status) && !is.null(e[["surveys_used"]]) && length(e[["surveys_used"]]) > 0)
     add(paste0("**Surveys used:** ", paste(e[["surveys_used"]], collapse = ", ")), "")
   if (has_text(e[["cite"]])) add(paste0("**Source:** ", .qt_md_esc(e[["cite"]])), "")
@@ -455,7 +545,8 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
       if (html) {
         classes <- c(".qt-variable",
                      .qt_css_class(".qt-type-", e[["storage_type"]] %||% "unclassified"),
-                     if (!is.null(e[["status"]])) .qt_css_class(".qt-status-", e[["status"]]))
+                     if (!is.null(e[["status"]])) .qt_css_class(".qt-status-", e[["status"]]),
+                     if (isTRUE(e[["generated"]])) ".qt-constructed")
         lines <- c(lines, paste0("::: {", paste(classes, collapse = " "), "}"), "",
                    heading, "", "```{=html}", .qt_entry_html(e), "```", "",
                    ":::", "")

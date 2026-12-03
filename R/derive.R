@@ -13,12 +13,11 @@
 #' Compute the generated variables a survey uses by calling the derivation
 #' functions named in the generated-variable bank.
 #'
-#' @param qre A `qt_qre` or a processed survey (`qt_qreconfig`). Used only for
-#'   its survey ID.
+#' @param qre A `qt_qre` or a processed survey (`qt_qreconfig`). Its generated
+#'   variables (`qre$generated`, read from the project's generated-variable
+#'   bank when the survey is processed) are the ones derived.
 #' @param data A data frame of collected data, with raw codes (run before
 #'   [qt_apply_codings()]).
-#' @param genbank A generated-variable bank from [qt_genbank()]. `NULL` reads it
-#'   from the project.
 #' @param overwrite If `FALSE` (default), error when a variable to be derived is
 #'   already a column of `data`. If `TRUE`, replace it.
 #' @param value_labels A value-label object from [qt_read_value_labels()], used
@@ -34,8 +33,8 @@
 #'   `detail`; each kind of problem is also signalled by one warning.
 #'
 #' @details
-#' A generated variable is derived when its `surveys_used` includes the survey
-#' and it has a `derivation_fun`. Generated variables without a
+#' A generated variable is derived when it is in `qre$generated` (its
+#' `surveys_used` includes the survey) and it has a `derivation_fun`. Generated variables without a
 #' `derivation_fun` are left to the user's own script; `qt_derive()` lists them
 #' in a message.
 #'
@@ -57,7 +56,7 @@
 #' integers (`non_integer_values`) and negative values not among the missing
 #' codes (`negative_not_in_codes`) are reported.
 #'
-#' @seealso [qt_genbank()], [qt_apply_codings()]
+#' @seealso [qt_genbank()], [qt_apply_codings()], [qt_codebook()]
 #'
 #' @examples
 #' \dontrun{
@@ -71,12 +70,13 @@
 #' }
 #'
 #' @export
-qt_derive <- function(qre, data, genbank = NULL, overwrite = FALSE,
+qt_derive <- function(qre, data, overwrite = FALSE,
                       value_labels = NULL, missing_codes = NULL,
                       survey_id = NULL, config = NULL) {
   if (!is.data.frame(data))
     stop("'data' must be a data frame", call. = FALSE)
-  if (!inherits(qre, c("qt_qre", "qt_qreconfig")))
+  if (inherits(qre, "qt_qre")) qre <- qt_process(qre, config = config)
+  if (!inherits(qre, "qt_qreconfig"))
     stop("'qre' must be a qt_qre or a processed survey (class 'qt_qreconfig')",
          call. = FALSE)
 
@@ -90,14 +90,9 @@ qt_derive <- function(qre, data, genbank = NULL, overwrite = FALSE,
     cfg
   }
 
-  if (is.null(genbank)) genbank <- qt_genbank(get_cfg())
-  if (!inherits(genbank, "qt_genbank"))
-    stop("'genbank' must be a generated-variable bank from qt_genbank()",
-         call. = FALSE)
-
   # 1. Generated variables used in this survey
-  used <- Filter(function(v) survey_id %in% unlist(v$surveys_used),
-                 genbank$variables)
+  used <- .qt_generated_for_survey(list(variables = qre$generated %||% list()),
+                                   survey_id)
   has_fun  <- vapply(used, function(v) !is.null(v$derivation_fun), logical(1))
   no_fun   <- names(used)[!has_fun]
   derive   <- used[has_fun]

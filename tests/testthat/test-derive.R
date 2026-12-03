@@ -7,10 +7,11 @@ gv <- function(id, fun = NULL, from = NULL, st = "integer", surveys = "s1",
   v[!vapply(v, is.null, logical(1))]
 }
 
-make_bank <- function(...) {
+make_qre <- function(...) {
   vars <- list(...)
   names(vars) <- vapply(vars, function(v) v$variable_id, character(1))
-  structure(list(variables = vars), class = c("qt_genbank", "qt_bank"))
+  structure(list(meta = list(id = "s1"), generated = vars),
+            class = "qt_qreconfig")
 }
 
 make_project <- function(code) {
@@ -21,7 +22,6 @@ make_project <- function(code) {
        meta  = list(project_root = root))
 }
 
-qre <- structure(list(meta = list(id = "s1")), class = "qt_qre")
 mc  <- data.frame(type = "cannot_construct", value = "-6",
                   label = "Missing: Could not construct",
                   stringsAsFactors = FALSE)
@@ -29,8 +29,8 @@ vl  <- list(labels = list(yn = list(values = c(1, 2), labels = c("Yes", "No"))))
 
 test_that("a single-output function adds the column", {
   cfg  <- make_project("dbl <- function(data) data$a * 2L")
-  bank <- make_bank(gv("a2", "dbl", "a"))
-  out  <- qt_derive(qre, data.frame(a = 1:3), bank, missing_codes = mc,
+  qre <- make_qre(gv("a2", "dbl", "a"))
+  out  <- qt_derive(qre, data.frame(a = 1:3), missing_codes = mc,
                     value_labels = FALSE, config = cfg)
   expect_equal(out$a2, c(2L, 4L, 6L))
   expect_equal(nrow(attr(out, "qt_derive_report")), 0)
@@ -39,8 +39,8 @@ test_that("a single-output function adds the column", {
 test_that("a shared function returns a data frame of several variables", {
   cfg  <- make_project(
     "both <- function(data) data.frame(p = data$a + 1L, q = data$a - 1L)")
-  bank <- make_bank(gv("p", "both", "a"), gv("q", "both", "a"))
-  out  <- qt_derive(qre, data.frame(a = 1:2), bank, missing_codes = FALSE,
+  qre <- make_qre(gv("p", "both", "a"), gv("q", "both", "a"))
+  out  <- qt_derive(qre, data.frame(a = 1:2), missing_codes = FALSE,
                     value_labels = FALSE, config = cfg)
   expect_equal(out$p, 2:3)
   expect_equal(out$q, 0:1)
@@ -49,8 +49,8 @@ test_that("a shared function returns a data frame of several variables", {
 test_that("variables are derived in dependency order", {
   cfg  <- make_project(c("f1 <- function(data) data$b + 1L",
                          "f2 <- function(data) data$a + 1L"))
-  bank <- make_bank(gv("c", "f1", "b"), gv("b", "f2", "a"))
-  out  <- qt_derive(qre, data.frame(a = 1L), bank, missing_codes = FALSE,
+  qre <- make_qre(gv("c", "f1", "b"), gv("b", "f2", "a"))
+  out  <- qt_derive(qre, data.frame(a = 1L), missing_codes = FALSE,
                     value_labels = FALSE, config = cfg)
   expect_equal(out$c, 3L)
 })
@@ -62,30 +62,35 @@ test_that("circular derived_from is an error", {
 
 test_that("existing columns error unless overwrite = TRUE", {
   cfg  <- make_project("dbl <- function(data) data$a * 2L")
-  bank <- make_bank(gv("a2", "dbl", "a"))
+  qre <- make_qre(gv("a2", "dbl", "a"))
   dat  <- data.frame(a = 1:2, a2 = 0L)
-  expect_error(qt_derive(qre, dat, bank, missing_codes = FALSE,
+  expect_error(qt_derive(qre, dat, missing_codes = FALSE,
                          value_labels = FALSE, config = cfg), "overwrite")
-  out <- qt_derive(qre, dat, bank, overwrite = TRUE, missing_codes = FALSE,
+  out <- qt_derive(qre, dat, overwrite = TRUE, missing_codes = FALSE,
                    value_labels = FALSE, config = cfg)
   expect_equal(out$a2, c(2L, 4L))
 })
 
 test_that("missing source variables are an error", {
   cfg  <- make_project("dbl <- function(data) data$a * 2L")
-  bank <- make_bank(gv("a2", "dbl", "a"))
-  expect_error(qt_derive(qre, data.frame(z = 1), bank, missing_codes = FALSE,
+  qre <- make_qre(gv("a2", "dbl", "a"))
+  expect_error(qt_derive(qre, data.frame(z = 1), missing_codes = FALSE,
                          value_labels = FALSE, config = cfg),
                "not in data: a")
 })
 
 test_that("variables from other surveys or without a function are skipped", {
   cfg  <- make_project("dbl <- function(data) data$a * 2L")
-  bank <- make_bank(gv("a2", "dbl", "a", surveys = "s0"), gv("manual"))
-  expect_message(
-    out <- qt_derive(qre, data.frame(a = 1), bank, missing_codes = FALSE,
-                     value_labels = FALSE, config = cfg),
-    "no derivation_fun")
+  qre <- make_qre(gv("a2", "dbl", "a", surveys = "s0"), gv("manual"))
+  msgs <- character()
+  out <- withCallingHandlers(
+    qt_derive(qre, data.frame(a = 1), missing_codes = FALSE,
+              value_labels = FALSE, config = cfg),
+    message = function(m) {
+      msgs <<- c(msgs, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    })
+  expect_match(msgs, "no derivation_fun", all = FALSE)
   expect_false("a2" %in% names(out))
 })
 
