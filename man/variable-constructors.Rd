@@ -45,7 +45,7 @@ These functions are strict and will fail if required fields are missing.
 \itemize{
 \item Factor variables: \code{value_label_id} (reference to value label set)
 \item Control variables: \code{variable_role} must be "parameter"
-\item Generated variables: \code{variable_role} must be "generated", requires \code{derivation_method}
+\item Generated variables: \code{variable_role} must be "generated", requires \code{derivation_method}; optional \code{derived_from} (source variable IDs) and \code{derivation_fun} (name of the function in the derivations file that computes it; see \code{\link[=qt_derive]{qt_derive()}})
 \item Restricted variables: \code{restriction_reason} required if \code{restricted_access = TRUE}
 \item Multi-part questions: \code{creates_variables} and \code{variable_parts} required if response_type is "select_all", "ranking", or "loop"
 }
