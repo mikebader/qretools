@@ -7,7 +7,6 @@
 qt_derive(
   qre,
   data,
-  genbank = NULL,
   overwrite = FALSE,
   value_labels = NULL,
   missing_codes = NULL,
@@ -16,14 +15,12 @@ qt_derive(
 )
 }
 \arguments{
-\item{qre}{A \code{qt_qre} or a processed survey (\code{qt_qreconfig}). Used only for
-its survey ID.}
+\item{qre}{A \code{qt_qre} or a processed survey (\code{qt_qreconfig}). Its generated
+variables (\code{qre$generated}, read from the project's generated-variable
+bank when the survey is processed) are the ones derived.}
 
 \item{data}{A data frame of collected data, with raw codes (run before
 \code{\link[=qt_apply_codings]{qt_apply_codings()}}).}
-
-\item{genbank}{A generated-variable bank from \code{\link[=qt_genbank]{qt_genbank()}}. \code{NULL} reads it
-from the project.}
 
 \item{overwrite}{If \code{FALSE} (default), error when a variable to be derived is
 already a column of \code{data}. If \code{TRUE}, replace it.}
@@ -57,8 +54,8 @@ Compute the generated variables a survey uses by calling the derivation
 functions named in the generated-variable bank.
 }
 \details{
-A generated variable is derived when its \code{surveys_used} includes the survey
-and it has a \code{derivation_fun}. Generated variables without a
+A generated variable is derived when it is in \code{qre$generated} (its
+\code{surveys_used} includes the survey) and it has a \code{derivation_fun}. Generated variables without a
 \code{derivation_fun} are left to the user's own script; \code{qt_derive()} lists them
 in a message.
 
@@ -93,5 +90,5 @@ attr(bas, "qt_derive_report")
 
 }
 \seealso{
-\code{\link[=qt_genbank]{qt_genbank()}}, \code{\link[=qt_apply_codings]{qt_apply_codings()}}
+\code{\link[=qt_genbank]{qt_genbank()}}, \code{\link[=qt_apply_codings]{qt_apply_codings()}}, \code{\link[=qt_codebook]{qt_codebook()}}
 }

@@ -17,6 +17,7 @@ qt_codebook(
   open = FALSE,
   title = NULL,
   variable_groups = FALSE,
+  generate_vars = TRUE,
   style = c("gitbook", "document"),
   css = NULL,
   config = NULL,
@@ -86,6 +87,14 @@ not list (a warning names these), go last under its "unclassified" label
 ("Not classified" by default). Without the file, sections are the raw
 \code{vargroup} codes in order of first appearance and variables without a group
 come last under "Other variables".}
+
+\item{generate_vars}{Logical (default \code{TRUE}). Document the survey's
+generated (constructed) variables (\code{qre$generated}) that are in the data.
+The codebook does not compute them; see \code{\link[=qt_derive]{qt_derive()}}. In instrument order
+they form a final "Constructed Variables" section; with
+\code{variable_groups = TRUE} they go in their vargroup sections, tagged
+"Constructed". Each lists the variables it is derived from, and each of
+those gets a "See also" to it; names are linked in HTML and PDF output.}
 
 \item{style}{Character string. HTML only. \code{"gitbook"} (default) renders a
 \code{bookdown}-like page with a sidebar table of contents (needs the

@@ -24,7 +24,10 @@ default path; pass a processed object to avoid that.}
 instrument variable IDs; factor columns hold numeric codes.}
 
 \item{value_labels}{A value-label object from \code{\link[=qt_read_value_labels]{qt_read_value_labels()}}.
-Required.}
+Required.
+
+Generated variables in the processed survey (\code{qre$generated}; see
+\code{\link[=qt_derive]{qt_derive()}}) that are in the data are coded the same way.}
 
 \item{missing_codes}{Codes recorded in the data for responses missing for a
 stated reason. \code{NULL} (default) reads them from the project with
@@ -41,7 +44,7 @@ version. Defaults to \code{qre$meta$id}.}
 \code{qt_qre} that needs processing.}
 }
 \value{
-\code{data} with instrument variables recoded (columns not in the
+\code{data} with instrument and generated variables recoded (columns not in the
 instrument are returned unchanged). A data frame of problems found is
 attached as \code{attr(, "qt_codings_report")}, with columns \code{variable_id},
 \code{issue} and \code{detail}; each kind of problem is also signalled by one

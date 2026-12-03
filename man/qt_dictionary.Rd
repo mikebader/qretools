@@ -13,6 +13,7 @@ qt_dictionary(
   open = FALSE,
   title = "Dictionary",
   variable_groups = FALSE,
+  generate_vars = TRUE,
   style = c("gitbook", "document"),
   css = NULL,
   ...
@@ -54,6 +55,12 @@ headings use its names and order and variables with no group go last under
 its "unclassified" label; otherwise headings are the raw codes in order of
 first appearance, with variables that have no group last under "Other
 variables".}
+
+\item{generate_vars}{Logical (default \code{TRUE}). Add "See also" references from
+each variable to the generated variables derived from it, read from the
+project's generated-variable bank (filtered to \code{survey} if given). For a
+generated-variable bank, its variables list the variables they are derived
+from, and are grouped in a final "Constructed Variables" section.}
 
 \item{style}{Character string. HTML only. \code{"gitbook"} (default) renders a
 \code{bookdown}-like page with a sidebar table of contents (needs the
