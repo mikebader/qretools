@@ -33,6 +33,9 @@
 #' @param strict Logical. If `TRUE`, stop when the data and instrument do not
 #'   reconcile (questions missing from the data, or data columns not accounted
 #'   for). If `FALSE` (default), warn and report the problems in the result.
+#' @param generate_vars Logical. If `TRUE` (default), the survey's generated
+#'   variables (`qre$generated`) are summarized too, as rows with `source`
+#'   `"generated"`. Ones not in the data are reported. See [qt_derive()].
 #' @param config A `qt_config` object or `NULL`; used only when `qre` is a
 #'   `qt_qre` that needs processing.
 #'
@@ -84,7 +87,8 @@
 #'
 #' @export
 qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL,
-                            survey_id = NULL, strict = FALSE, config = NULL) {
+                            survey_id = NULL, strict = FALSE,
+                            generate_vars = TRUE, config = NULL) {
   if (!is.data.frame(data))
     stop("'data' must be a data frame", call. = FALSE)
 
@@ -104,7 +108,7 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
   mc <- .qt_resolve_missing_codes(missing_codes, config)
 
   # 1. Lookup of instrument variables (version-resolved) ----------------------
-  lookup <- .qt_ds_lookup(qre, survey_id)
+  lookup <- .qt_ds_lookup(qre, survey_id, generated = generate_vars)
 
   # 2. Summarize / reconcile each lookup row ----------------------------------
   recs <- lapply(lookup, .qt_ds_record, data = data,
@@ -128,12 +132,19 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
   out <- .qt_ds_assemble(recs)
 
   # 4. Report problems ---------------------------------------------------------
-  n_missing_cols <- sum(out$status == "missing_from_data")
+  is_gen         <- out$source %in% "generated"
+  n_missing_cols <- sum(out$status == "missing_from_data" & !is_gen)
+  n_missing_gen  <- sum(out$status == "missing_from_data" & is_gen)
   n_unaccounted  <- sum(out$flags == "in data, not in instrument")
   n_fallback     <- sum(out$version_status == "fallback_last", na.rm = TRUE)
   msgs <- character()
   if (n_missing_cols > 0)
     msgs <- c(msgs, sprintf("%d instrument variable(s) not in data", n_missing_cols))
+  if (n_missing_gen > 0)
+    msgs <- c(msgs, sprintf("%d generated variable(s) not in data (run qt_derive()?): %s",
+                            n_missing_gen,
+                            paste(out$variable_id[out$status == "missing_from_data" & is_gen],
+                                  collapse = ", ")))
   if (n_unaccounted > 0)
     msgs <- c(msgs, sprintf("%d data column(s) not in instrument", n_unaccounted))
   if (length(msgs) > 0) {
@@ -158,8 +169,9 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
 #
 # One row per question variable (first occurrence). Children created by
 # `creates_variables` get their own rows. Each row keeps the version-resolved
-# definition in `resolved`.
-.qt_ds_lookup <- function(qre, survey_id) {
+# definition in `resolved`. With `generated = TRUE`, the survey's generated
+# variables (qre$generated) follow, with source "generated".
+.qt_ds_lookup <- function(qre, survey_id, generated = TRUE) {
   rows <- list()
   seen <- character()
 
@@ -226,7 +238,44 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
       )
     }
   }
+
+  if (generated) {
+    for (vid in setdiff(names(qre$generated %||% list()), seen)) {
+      rows[[length(rows) + 1]] <- .qt_ds_generated_row(qre$generated[[vid]],
+                                                       vid, survey_id)
+    }
+  }
   rows
+}
+
+# Internal: lookup row for a generated variable ------------------------------
+.qt_ds_generated_row <- function(def, vid, survey_id) {
+  versions <- def$versions
+  if (is.null(versions) || length(versions) == 0) {
+    version_id <- NA_character_; version_status <- "unversioned"; eff <- NULL
+  } else {
+    eff <- .qt_effective_version_id(def, survey_id)
+    if (is.null(eff)) {
+      version_status <- "fallback_last"
+      version_id     <- versions[[length(versions)]]$version_id %||% NA_character_
+    } else {
+      version_status <- "matched"; version_id <- eff
+    }
+  }
+  res <- .qt_resolve_version(def, eff)
+  if (is.null(res$question_text)) res$question_text <- res$description
+  list(
+    variable_id    = vid,
+    parent_id      = NA_character_,
+    section_id     = NA_character_,
+    source         = "generated",
+    storage_type   = res$storage_type %||% NA_character_,
+    version_id     = version_id,
+    version_status = version_status,
+    value_label_id = res$value_label_id %||% res$value_labels_name %||% NA_character_,
+    role           = "variable",
+    resolved       = res
+  )
 }
 
 # Internal: child variable definitions from creates_variables (inline or split)

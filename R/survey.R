@@ -87,7 +87,8 @@ qt_read_survey_config <- function(survey_config_file, config = NULL) {
                        qbank       = qbank,
                        candidates  = candidates,
                        ctrlbank    = ctrlbank,
-                       modbank     = modbank)
+                       modbank     = modbank,
+                       genbank     = .qt_read_genbank_safe(config, vlabs))
 }
 
 
@@ -104,13 +105,16 @@ qt_read_survey_config <- function(survey_config_file, config = NULL) {
 #'   writing a file).
 #' @param config A `qt_config` object.
 #' @param qbank,candidates,ctrlbank,modbank Bank objects.
+#' @param genbank A `qt_genbank` or NULL. Generated variables whose
+#'   `surveys_used` includes the survey are stored in `$generated`.
 #'
 #' @return A `qt_qreconfig` object.
 #'
 #' @keywords internal
 #' @noRd
 .qt_build_qreconfig <- function(survey_yaml, source_file, config,
-                                  qbank, candidates, ctrlbank, modbank) {
+                                  qbank, candidates, ctrlbank, modbank,
+                                  genbank = NULL) {
 
   # Validate required top-level fields
   required_fields <- c("meta", "questionnaire")
@@ -299,6 +303,7 @@ qt_read_survey_config <- function(survey_config_file, config = NULL) {
       meta    = survey_yaml$meta,
       preload = preload_items,
       items   = all_items,
+      generated = .qt_generated_for_survey(genbank, survey_yaml$meta$id),
       indices = list(
         questions   = unique(varnames),
         controls    = unique(control_params),
@@ -321,6 +326,19 @@ qt_read_survey_config <- function(survey_config_file, config = NULL) {
     ),
     class = "qt_qreconfig"
   )
+}
+
+# Internal: read the generated-variable bank, or NULL if the project has none
+.qt_read_genbank_safe <- function(config, value_labels = NULL) {
+  path <- .qt_resolve_path("generated_bank", NULL, config)
+  if (!dir.exists(path) && !file.exists(paste0(path, ".yml"))) return(NULL)
+  qt_read_generated_variables(config, value_labels = value_labels)
+}
+
+# Internal: generated variables used in a survey, as a named list ----------
+.qt_generated_for_survey <- function(genbank, survey_id) {
+  if (is.null(genbank) || is.null(survey_id)) return(list())
+  Filter(function(v) survey_id %in% unlist(v$surveys_used), genbank$variables)
 }
 
 # Internal helper functions -----------------------------------------------

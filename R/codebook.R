@@ -45,6 +45,13 @@
 #'   ("Not classified" by default). Without the file, sections are the raw
 #'   `vargroup` codes in order of first appearance and variables without a group
 #'   come last under "Other variables".
+#' @param generate_vars Logical (default `TRUE`). Document the survey's
+#'   generated (constructed) variables (`qre$generated`) that are in the data.
+#'   The codebook does not compute them; see [qt_derive()]. In instrument order
+#'   they form a final "Constructed Variables" section; with
+#'   `variable_groups = TRUE` they go in their vargroup sections, tagged
+#'   "Constructed". Each lists the variables it is derived from, and each of
+#'   those gets a "See also" to it; names are linked in HTML and PDF output.
 #' @param style Character string. HTML only. `"gitbook"` (default) renders a
 #'   `bookdown`-like page with a sidebar table of contents (needs the
 #'   \pkg{bookdown} package; falls back to `"document"` if it is not
@@ -103,7 +110,7 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
                         survey_id = NULL,
                         format = c("text", "html", "pdf"),
                         output_file = NULL, open = FALSE, title = NULL,
-                        variable_groups = FALSE,
+                        variable_groups = FALSE, generate_vars = TRUE,
                         style = c("gitbook", "document"), css = NULL,
                         config = NULL, ...) {
   format   <- match.arg(format)
@@ -123,7 +130,7 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
   mc <- .qt_resolve_missing_codes(missing_codes, config)
   ds <- qt_data_summary(qre, data, value_labels = value_labels,
                         missing_codes = mc %||% FALSE, survey_id = survey_id,
-                        config = config)
+                        generate_vars = generate_vars, config = config)
   survey_id <- attr(ds, "survey_id")
 
   entries <- .qt_codebook_entries(ds, mc = mc,
@@ -132,9 +139,11 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
   if (length(entries) == 0)
     stop("No variables to document", call. = FALSE)
 
+  entries <- .qt_link_derivations(entries)
   entries <- .qt_label_entry_groups(entries, group_by, config)
 
-  not_in_data <- ds$variable_id[ds$status == "missing_from_data"]
+  not_in_data <- ds$variable_id[ds$status == "missing_from_data" &
+                                  !ds$source %in% "generated"]
   title <- title %||% paste0("Codebook: ", survey_id)
 
   if (format == "text") {
@@ -255,7 +264,11 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
         kids <- ds$variable_id[!is.na(ds$parent_id) & ds$parent_id == id]
         if (length(kids) > 0) kids else NULL
       },
-      version_id     = na_null(ds$version_id[i])
+      version_id     = na_null(ds$version_id[i]),
+      generated      = identical(ds$source[i], "generated"),
+      derived_from   = res$derived_from,
+      derivation_method = res$derivation_method,
+      derivation_script = res$derivation_script
     )
   })
 }

@@ -1190,7 +1190,8 @@ qt_process.qt_qre <- function(x, yaml_path = .qt_default_yaml_path(x),
                        qbank       = qbank,
                        candidates  = candidates,
                        ctrlbank    = ctrlbank,
-                       modbank     = modbank)
+                       modbank     = modbank,
+                       genbank     = .qt_read_genbank_safe(config, vlabs))
 }
 
 

@@ -14,7 +14,10 @@
 #' @param value_labels A value-label object from [qt_read_value_labels()].
 #'   Required.
 #'
-#' @return `data` with instrument variables recoded (columns not in the
+#' Generated variables in the processed survey (`qre$generated`; see
+#' [qt_derive()]) that are in the data are coded the same way.
+#'
+#' @return `data` with instrument and generated variables recoded (columns not in the
 #'   instrument are returned unchanged). A data frame of problems found is
 #'   attached as `attr(, "qt_codings_report")`, with columns `variable_id`,
 #'   `issue` and `detail`; each kind of problem is also signalled by one
@@ -78,7 +81,11 @@ qt_apply_codings <- function(qre, data, value_labels, missing_codes = NULL,
   for (r in lookup) {
     if (r$role %in% c("container", "composite", "composite_child")) next
     vid <- r$variable_id
-    if (!vid %in% names(data)) { add(vid, "not_in_data"); next }
+    if (!vid %in% names(data)) {
+      add(vid, if (identical(r$source, "generated")) "generated_not_in_data"
+               else "not_in_data")
+      next
+    }
 
     st <- r$storage_type
     if (is.na(st)) { add(vid, "no_storage_type"); next }
@@ -124,6 +131,7 @@ qt_apply_codings <- function(qre, data, value_labels, missing_codes = NULL,
 
   labels <- c(
     not_in_data               = "instrument variable(s) not in data",
+    generated_not_in_data     = "generated variable(s) not in data (run qt_derive()?)",
     not_in_instrument         = "data column(s) not in instrument",
     no_storage_type           = "variable(s) with no storage_type",
     no_label_set              = "factor variable(s) with no label set",

@@ -38,6 +38,11 @@
 #'   its "unclassified" label; otherwise headings are the raw codes in order of
 #'   first appearance, with variables that have no group last under "Other
 #'   variables".
+#' @param generate_vars Logical (default `TRUE`). Add "See also" references from
+#'   each variable to the generated variables derived from it, read from the
+#'   project's generated-variable bank (filtered to `survey` if given). For a
+#'   generated-variable bank, its variables list the variables they are derived
+#'   from, and are grouped in a final "Constructed Variables" section.
 #' @param style Character string. HTML only. `"gitbook"` (default) renders a
 #'   `bookdown`-like page with a sidebar table of contents (needs the
 #'   \pkg{bookdown} package; falls back to `"document"` if it is not
@@ -103,6 +108,7 @@ qt_dictionary <- function(bank,
                         open         = FALSE,
                         title        = "Dictionary",
                         variable_groups = FALSE,
+                        generate_vars = TRUE,
                         style        = c("gitbook", "document"),
                         css          = NULL,
                         ...) {
@@ -121,6 +127,10 @@ qt_dictionary <- function(bank,
     }
   }
 
+  if (generate_vars) {
+    entries <- .qt_link_derivations(entries,
+                                    sources = .qt_dictionary_gen_sources(bank, survey))
+  }
   entries <- .qt_label_entry_groups(entries, group_by)
 
   # 2. Build title
@@ -137,6 +147,22 @@ qt_dictionary <- function(bank,
                      output_file = output_file, open = open,
                      group_by = group_by, style = style, css = css, ...)
   }
+}
+
+# Internal: derived_from of the project's generated variables, for "See also"
+#
+# NULL (use the entries themselves) when the bank is the generated bank or the
+# project has none.
+.qt_dictionary_gen_sources <- function(bank, survey = NULL) {
+  if (inherits(bank, "qt_genbank")) return(NULL)
+  cfg <- tryCatch(qt_config(), error = function(e) NULL)
+  if (is.null(cfg)) return(NULL)
+  gb <- tryCatch(.qt_read_genbank_safe(cfg), error = function(e) NULL)
+  if (is.null(gb)) return(NULL)
+  vars <- gb$variables
+  if (!is.null(survey))
+    vars <- Filter(function(v) survey %in% unlist(v$surveys_used), vars)
+  lapply(vars, function(v) as.character(unlist(v$derived_from)))
 }
 
 # Internal: Prepare standardized codebook entries from a bank
@@ -189,7 +215,12 @@ qt_dictionary <- function(bank,
       universe         = v$universe,
       vargroup         = v$vargroup,
       cite             = cite,
-      note             = v$note
+      note             = v$note,
+      generated        = inherits(bank, "qt_genbank") ||
+                         identical(v$variable_role, "generated"),
+      derived_from     = v$derived_from,
+      derivation_method = v$derivation_method,
+      derivation_script = v$derivation_script
     )
   })
 }
@@ -238,6 +269,8 @@ qt_dictionary <- function(bank,
       meta_parts <- character()
       if (!is.null(entry$vargroup))
         meta_parts <- c(meta_parts, paste0("Group: ", entry$vargroup))
+      if (isTRUE(entry$generated))
+        meta_parts <- c(meta_parts, "Constructed")
       if (!is.null(entry$universe))
         meta_parts <- c(meta_parts, paste0("Universe: ", entry$universe))
       if (length(meta_parts) > 0)
@@ -247,6 +280,15 @@ qt_dictionary <- function(bank,
       if (!is.null(entry$text) && nchar(trimws(entry$text)) > 0) {
         lines <- c(lines, "", .qt_wrap_text(entry$text, width = 70, indent = 2))
       }
+
+      # Derivation (generated variables)
+      if (!is.null(entry$derivation_method) && nzchar(trimws(entry$derivation_method)))
+        lines <- c(lines, "", paste0("Derivation: ", entry$derivation_method))
+      if (length(entry$derived_from) > 0)
+        lines <- c(lines, paste0("Derived from: ",
+                                 paste(entry$derived_from, collapse = ", ")))
+      if (!is.null(entry$derivation_script) && nzchar(trimws(entry$derivation_script)))
+        lines <- c(lines, paste0("Derivation script: ", entry$derivation_script))
 
       # Value labels
       if (!is.null(entry$value_labels) && length(entry$value_labels$values) > 0) {
@@ -264,6 +306,11 @@ qt_dictionary <- function(bank,
 
       # Response counts and flags (codebook entries only)
       lines <- c(lines, .qt_text_data_lines(entry))
+
+      # See also (variables derived from this one)
+      if (length(entry$see_also) > 0)
+        lines <- c(lines, "", paste0("See also: ",
+                                     paste(entry$see_also, collapse = ", ")))
 
       # Surveys used (cross-survey only)
       if (is.null(survey) && !is.null(entry$surveys_used)) {

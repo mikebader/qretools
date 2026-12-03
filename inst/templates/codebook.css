@@ -14,6 +14,8 @@
   --qt-group-text: #166534;
   --qt-universe-bg: #fef3c7;
   --qt-universe-text: #92400e;
+  --qt-constructed-bg: #f3e8ff;
+  --qt-constructed-text: #6b21a8;
   --qt-missing-bg: #fafafa;
   --qt-missing-text: #6b7280;
   --qt-warn-bg: #fff8e1;
@@ -49,13 +51,18 @@
 .qt-storage-type { background: var(--qt-type-bg); color: var(--qt-type-text); }
 .qt-vargroup { background: var(--qt-group-bg); color: var(--qt-group-text); }
 .qt-universe { background: var(--qt-universe-bg); color: var(--qt-universe-text); }
+.qt-constructed.qt-meta-item { background: var(--qt-constructed-bg);
+  color: var(--qt-constructed-text); font-weight: 600; }
 .qt-meta-label { font-weight: 600; margin-right: 0.25rem; }
 .qt-meta-item code { background: transparent; color: inherit; padding: 0; }
 
 /* Text blocks */
 .qt-question-text { margin: 0.75rem 0; font-size: 1.02em; }
-.qt-option-of, .qt-options, .qt-surveys-used, .qt-source { color: var(--qt-muted);
+.qt-option-of, .qt-options, .qt-surveys-used, .qt-source,
+.qt-derived-from, .qt-derivation-script, .qt-see-also { color: var(--qt-muted);
   font-size: 0.9em; margin: 0.25rem 0; }
+.qt-derivation { margin: 0.25rem 0; font-size: 0.95em; }
+.qt-derived-from a code, .qt-see-also a code { color: var(--qt-accent); }
 .qt-label-heading { margin: var(--qt-space) 0 0.25rem; font-weight: 600; }
 .qt-needs-compilation { padding: 0.5rem 0.75rem; background: var(--qt-warn-bg);
   border-left: 3px solid var(--qt-warn-border); }
