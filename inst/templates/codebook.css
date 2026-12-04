@@ -68,7 +68,7 @@
   border-left: 3px solid var(--qt-warn-border); }
 .qt-flags { padding: 0.5rem 0.75rem; background: var(--qt-warn-bg);
   border-left: 3px solid var(--qt-warn-border); font-size: 0.9em; }
-blockquote.qt-note { margin: var(--qt-space) 0; padding: 0.4rem 0.9rem;
+.qt-note { margin: var(--qt-space) 0; padding: 0.4rem 0.9rem;
   border-left: 3px solid var(--qt-note-border); color: var(--qt-muted);
   background: transparent; font-size: 0.95em; }
 

@@ -193,6 +193,7 @@ qt_dictionary <- function(bank,
 
     # Resolve text field (question_text for qvar, description for gen/ctrl)
     text <- v$question_text %||% v$description
+    text_markdown <- is.null(v$question_text) && !is.null(v$description)
 
     # Resolve value labels
     resolved_labels <- NULL
@@ -220,6 +221,7 @@ qt_dictionary <- function(bank,
                          identical(v$variable_role, "generated"),
       derived_from     = v$derived_from,
       derivation_method = v$derivation_method,
+      text_markdown    = text_markdown,
       derivation_script = v$derivation_script
     )
   })
