@@ -18,6 +18,7 @@ qt_codebook(
   title = NULL,
   variable_groups = FALSE,
   generate_vars = TRUE,
+  restricted = FALSE,
   style = c("gitbook", "document"),
   css = NULL,
   config = NULL,
@@ -95,6 +96,10 @@ they form a final "Constructed Variables" section; with
 \code{variable_groups = TRUE} they go in their vargroup sections, tagged
 "Constructed". Each lists the variables it is derived from, and each of
 those gets a "See also" to it; names are linked in HTML and PDF output.}
+
+\item{restricted}{Logical. If \code{FALSE} (default), variables marked
+\code{restricted_access: true} are left out of the codebook. \code{TRUE} includes
+them, tagged "Restricted". The questionnaire is not affected.}
 
 \item{style}{Character string. HTML only. \code{"gitbook"} (default) renders a
 \code{bookdown}-like page with a sidebar table of contents (needs the

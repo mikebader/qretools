@@ -10,6 +10,7 @@ qt_apply_codings(
   value_labels,
   missing_codes = NULL,
   survey_id = NULL,
+  restricted = FALSE,
   config = NULL
 )
 }
@@ -27,7 +28,12 @@ instrument variable IDs; factor columns hold numeric codes.}
 Required.
 
 Generated variables in the processed survey (\code{qre$generated}; see
-\code{\link[=qt_derive]{qt_derive()}}) that are in the data are coded the same way.}
+\code{\link[=qt_derive]{qt_derive()}}) and control variables that enter the data (preload variables
+and control variables set by compute items) are coded the same way.
+
+With \code{restricted = FALSE} (the default), columns of variables marked
+\code{restricted_access: true} -- and the options or parts of one -- are dropped
+from the data, with a message naming them.}
 
 \item{missing_codes}{Codes recorded in the data for responses missing for a
 stated reason. \code{NULL} (default) reads them from the project with
@@ -39,6 +45,10 @@ are excluded from numeric summaries.}
 
 \item{survey_id}{Character string. Survey ID used to pick each question's
 version. Defaults to \code{qre$meta$id}.}
+
+\item{restricted}{Logical. If \code{FALSE} (default), variables marked
+\code{restricted_access: true} (and the options or parts of one) are left out
+of the summary. \code{TRUE} includes them.}
 
 \item{config}{A \code{qt_config} object or \code{NULL}; used only when \code{qre} is a
 \code{qt_qre} that needs processing.}
