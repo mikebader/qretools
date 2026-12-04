@@ -83,3 +83,39 @@ test_that("data summary leaves out restricted variables without error", {
   expect_setequal(names(attr(ds, "resolved")), c("svy_cty", "q1"))
   expect_false("q2" %in% ds$variable_id)
 })
+
+test_that("data summary includes restricted variables when requested", {
+  qre <- make_qre(
+    items = list(qitem("q1"),
+                 qitem("q2", restricted_access = TRUE, restriction_reason = "x")),
+    control_vars = list(svy_cty = ctrl_def("svy_cty")))
+  dat <- data.frame(svy_cty = 1:2, q1 = 1:2, q2 = 1:2)
+  ds  <- qt_data_summary(qre, dat, value_labels = NULL, missing_codes = FALSE,
+                         generate_vars = FALSE, restricted = TRUE)
+  expect_setequal(names(attr(ds, "resolved")), c("svy_cty", "q1", "q2"))
+  expect_true("q2" %in% ds$variable_id)
+
+  entries <- .qt_codebook_entries(ds)
+  q2 <- Filter(function(e) e$variable_id == "q2", entries)[[1]]
+  expect_true(q2$restricted)
+  expect_match(paste(.qt_entry_html(q2), collapse = "\n"), "qt-restricted",
+               fixed = TRUE)
+})
+
+test_that("qt_apply_codings() drops restricted columns unless requested", {
+  qre <- make_qre(
+    items = list(qitem("q1"),
+                 qitem("q2", restricted_access = TRUE, restriction_reason = "x")),
+    control_vars = list())
+  dat <- data.frame(q1 = 1:2, q2 = 1:2)
+  vl  <- list(labels = list())
+
+  expect_message(
+    out <- qt_apply_codings(qre, dat, value_labels = vl, missing_codes = FALSE),
+    "Dropped 1 restricted variable\\(s\\): q2")
+  expect_false("q2" %in% names(out))
+
+  out <- qt_apply_codings(qre, dat, value_labels = vl, missing_codes = FALSE,
+                          restricted = TRUE)
+  expect_true("q2" %in% names(out))
+})
