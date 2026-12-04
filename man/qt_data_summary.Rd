@@ -12,6 +12,7 @@ qt_data_summary(
   survey_id = NULL,
   strict = FALSE,
   generate_vars = TRUE,
+  restricted = FALSE,
   config = NULL
 )
 }
@@ -47,6 +48,10 @@ for). If \code{FALSE} (default), warn and report the problems in the result.}
 \item{generate_vars}{Logical. If \code{TRUE} (default), the survey's generated
 variables (\code{qre$generated}) are summarized too, as rows with \code{source}
 \code{"generated"}. Ones not in the data are reported. See \code{\link[=qt_derive]{qt_derive()}}.}
+
+\item{restricted}{Logical. If \code{FALSE} (default), variables marked
+\code{restricted_access: true} (and the options or parts of one) are left out
+of the summary. \code{TRUE} includes them.}
 
 \item{config}{A \code{qt_config} object or \code{NULL}; used only when \code{qre} is a
 \code{qt_qre} that needs processing.}
