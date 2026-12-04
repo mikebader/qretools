@@ -154,6 +154,21 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
   gsub("([\\\\`*_\\[\\]<>|])", "\\\\\\1", as.character(x), perl = TRUE)
 }
 
+# Internal: free-text Markdown inside an HTML entry
+#
+# Entries are emitted inside a ```{=html} raw block (see .qt_codebook_body()).
+# These lines close that block, add a Pandoc fenced div whose content Pandoc
+# parses as Markdown, and reopen the raw block. Used for fields the author
+# writes for the reader (description, derivation_method, note); question text
+# stays escaped because it is the literal wording respondents saw.
+.qt_md_block <- function(classes, md) {
+  c("```", "",
+    paste0("::: {", paste0(".", classes, collapse = " "), "}"),
+    md,
+    ":::", "",
+    "```{=html}")
+}
+
 .qt_css_class <- function(prefix, x) {
   paste0(prefix, gsub("[^A-Za-z0-9]+", "-", as.character(x)))
 }
@@ -306,8 +321,13 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
     add(paste0("<p class=\"qt-meta\">", paste(meta, collapse = " "), "</p>"))
 
   # Question / description text
-  if (has_text(e[["text"]]))
-    add(paste0("<p class=\"qt-question-text\">", .qt_esc(e[["text"]]), "</p>"))
+  if (has_text(e[["text"]])) {
+    if (isTRUE(e[["text_markdown"]])) {
+      add(.qt_md_block(c("qt-question-text", "qt-description"), e[["text"]]))
+    } else {
+      add(paste0("<p class=\"qt-question-text\">", .qt_esc(e[["text"]]), "</p>"))
+    }
+  }
 
   # Multi-part relationships (codebook)
   if (!is.null(e[["parent_id"]]))
@@ -320,8 +340,8 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
 
   # Derivation (generated variables)
   if (has_text(e[["derivation_method"]]))
-    add(paste0("<p class=\"qt-derivation\"><strong>Derivation:</strong> ",
-               .qt_esc(e[["derivation_method"]]), "</p>"))
+    add(.qt_md_block("qt-derivation",
+                     paste0("**Derivation:** ", e[["derivation_method"]])))
   if (length(e[["derived_from"]]) > 0)
     add(paste0("<p class=\"qt-derived-from\"><strong>Derived from:</strong> ",
                .qt_html_id_links(e[["derived_from"]], e[["derived_from_link"]]),
@@ -382,8 +402,7 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
     add(paste0("<p class=\"qt-source\"><strong>Source:</strong> ",
                .qt_esc(e[["cite"]]), "</p>"))
   if (has_text(e[["note"]]))
-    add(paste0("<blockquote class=\"qt-note\"><strong>Note:</strong> ",
-               .qt_esc(e[["note"]]), "</blockquote>"))
+    add(.qt_md_block("qt-note", paste0("**Note:** ", e[["note"]])))
 
   out
 }
@@ -418,14 +437,15 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
     meta <- paste0(meta, "   **Universe:** ", .qt_md_esc(e[["universe"]]))
   add(meta, "")
 
-  if (has_text(e[["text"]])) add(.qt_md_esc(e[["text"]]), "")
+  if (has_text(e[["text"]]))
+    add(if (isTRUE(e[["text_markdown"]])) e[["text"]] else .qt_md_esc(e[["text"]]), "")
   if (!is.null(e[["parent_id"]]))
     add(paste0("**Option of:** `", e[["parent_id"]], "`"), "")
   if (!is.null(e[["options"]]))
     add(paste0("**Option variables:** ",
                paste0("`", e[["options"]], "`", collapse = ", ")), "")
   if (has_text(e[["derivation_method"]]))
-    add(paste0("**Derivation:** ", .qt_md_esc(e[["derivation_method"]])), "")
+    add(paste0("**Derivation:** ", e[["derivation_method"]]), "")
   if (length(e[["derived_from"]]) > 0)
     add(paste0("**Derived from:** ",
                .qt_md_id_links(e[["derived_from"]], e[["derived_from_link"]])), "")
@@ -484,7 +504,8 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
   if (is.null(status) && !is.null(e[["surveys_used"]]) && length(e[["surveys_used"]]) > 0)
     add(paste0("**Surveys used:** ", paste(e[["surveys_used"]], collapse = ", ")), "")
   if (has_text(e[["cite"]])) add(paste0("**Source:** ", .qt_md_esc(e[["cite"]])), "")
-  if (has_text(e[["note"]])) add(paste0("> **Note:** ", .qt_md_esc(e[["note"]])), "")
+  if (has_text(e[["note"]]))
+    add("::: {.qt-note}", paste0("**Note:** ", e[["note"]]), ":::", "")
   out
 }
 

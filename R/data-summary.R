@@ -312,7 +312,6 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
     }
   }
   res <- .qt_resolve_version(def, eff)
-  if (is.null(res$question_text)) res$question_text <- res$description
   list(
     variable_id    = vid,
     parent_id      = NA_character_,
