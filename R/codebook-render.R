@@ -311,6 +311,8 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
                            .qt_esc(e[["vargroup"]]), "</code></span>"))
   if (isTRUE(e[["generated"]]))
     meta <- c(meta, "<span class=\"qt-meta-item qt-constructed\">Constructed</span>")
+  if (isTRUE(e[["restricted"]]))
+    meta <- c(meta, "<span class=\"qt-meta-item qt-restricted\">Restricted</span>")
   if (has_text(e[["universe"]]))
     meta <- c(meta, paste0("<span class=\"qt-meta-item qt-universe\">",
                            "<span class=\"qt-meta-label\">Universe:</span> ",
@@ -429,6 +431,8 @@ qt_copy_css <- function(config = qt_config(), overwrite = FALSE) {
     meta <- paste0(meta, "   **Group:** `", e[["vargroup"]], "`")
   if (isTRUE(e[["generated"]]))
     meta <- paste0(meta, "   **Constructed**")
+  if (isTRUE(e[["restricted"]]))
+    meta <- paste0(meta, "   **Restricted**")
   if (has_text(e[["universe"]]))
     meta <- paste0(meta, "   **Universe:** ", .qt_md_esc(e[["universe"]]))
   add(meta, "")

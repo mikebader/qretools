@@ -51,6 +51,8 @@
 .qt-storage-type { background: var(--qt-type-bg); color: var(--qt-type-text); }
 .qt-vargroup { background: var(--qt-group-bg); color: var(--qt-group-text); }
 .qt-universe { background: var(--qt-universe-bg); color: var(--qt-universe-text); }
+.qt-restricted.qt-meta-item { background: var(--qt-warn-bg);
+  color: var(--qt-warn-text, inherit); font-weight: 600; }
 .qt-constructed.qt-meta-item { background: var(--qt-constructed-bg);
   color: var(--qt-constructed-text); font-weight: 600; }
 .qt-meta-label { font-weight: 600; margin-right: 0.25rem; }

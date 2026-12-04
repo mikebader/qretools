@@ -221,6 +221,7 @@ qt_dictionary <- function(bank,
                          identical(v$variable_role, "generated"),
       derived_from     = v$derived_from,
       derivation_method = v$derivation_method,
+      restricted       = isTRUE(v$restricted_access),
       text_markdown    = text_markdown,
       derivation_script = v$derivation_script
     )
@@ -273,6 +274,8 @@ qt_dictionary <- function(bank,
         meta_parts <- c(meta_parts, paste0("Group: ", entry$vargroup))
       if (isTRUE(entry$generated))
         meta_parts <- c(meta_parts, "Constructed")
+      if (isTRUE(entry$restricted))
+        meta_parts <- c(meta_parts, "Restricted")
       if (!is.null(entry$universe))
         meta_parts <- c(meta_parts, paste0("Universe: ", entry$universe))
       if (length(meta_parts) > 0)

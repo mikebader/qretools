@@ -304,6 +304,7 @@ qt_read_survey_config <- function(survey_config_file, config = NULL) {
       preload = preload_items,
       items   = all_items,
       generated = .qt_generated_for_survey(genbank, survey_yaml$meta$id),
+      control_vars = .qt_control_vars(preload_items, all_items, ctrlbank),
       indices = list(
         questions   = unique(varnames),
         controls    = unique(control_params),
@@ -333,6 +334,37 @@ qt_read_survey_config <- function(survey_config_file, config = NULL) {
   path <- .qt_resolve_path("generated_bank", NULL, config)
   if (!dir.exists(path) && !file.exists(paste0(path, ".yml"))) return(NULL)
   qt_read_generated_variables(config, value_labels = value_labels)
+}
+
+# Internal: control-bank variables that enter the data ---------------------
+#
+# Variables listed in preload_source blocks, and the `provides` of compute
+# items (preload or inline) that name a control-bank variable. Returns their
+# control-bank definitions as a named list. Preload variables missing from the
+# control bank get a warning.
+.qt_control_vars <- function(preload_items, items, ctrlbank) {
+  bank <- ctrlbank$variables %||% list()
+  ids  <- character()
+  for (it in preload_items) {
+    if (identical(it$item_type, "preload_source")) {
+      pv <- vapply(it$items %||% list(), function(v) v$variable_id %||% "",
+                   character(1))
+      pv <- pv[nzchar(pv)]
+      absent <- setdiff(pv, names(bank))
+      if (length(absent) > 0)
+        warning("Preload variable(s) not in the control bank, not documented: ",
+                paste(absent, collapse = ", "), call. = FALSE)
+      ids <- c(ids, pv)
+    } else if (identical(it$item_type, "compute")) {
+      ids <- c(ids, as.character(unlist(it$provides)))
+    }
+  }
+  for (it in items) {
+    if (identical(it$item_type, "compute"))
+      ids <- c(ids, as.character(unlist(it$provides)))
+  }
+  ids <- unique(intersect(ids, names(bank)))
+  bank[ids]
 }
 
 # Internal: generated variables used in a survey, as a named list ----------
