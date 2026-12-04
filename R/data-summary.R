@@ -165,7 +165,8 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
   attr(out, "survey_id") <- survey_id
   # Version-resolved definitions, kept for qt_codebook()
   attr(out, "resolved") <- stats::setNames(
-    lapply(lookup, function(r) r$resolved), known
+    lapply(lookup, function(r) r$resolved),
+    vapply(lookup, function(r) r$variable_id, character(1))
   )
   class(out) <- c("qt_data_summary", "data.frame")
   out

@@ -71,3 +71,15 @@ test_that("control variables are taken from preload blocks and computes", {
   expect_warning(cv <- .qt_control_vars(preload, items, bank), "not_in_bank")
   expect_equal(names(cv), c("svy_cty", "svy_mid"))
 })
+
+test_that("data summary leaves out restricted variables without error", {
+  qre <- make_qre(
+    items = list(qitem("q1"),
+                 qitem("q2", restricted_access = TRUE, restriction_reason = "x")),
+    control_vars = list(svy_cty = ctrl_def("svy_cty")))
+  dat <- data.frame(svy_cty = 1:2, q1 = 1:2, q2 = 1:2)
+  ds  <- qt_data_summary(qre, dat, value_labels = NULL, missing_codes = FALSE,
+                         generate_vars = FALSE)
+  expect_setequal(names(attr(ds, "resolved")), c("svy_cty", "q1"))
+  expect_false("q2" %in% ds$variable_id)
+})
