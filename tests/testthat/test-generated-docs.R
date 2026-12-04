@@ -75,7 +75,7 @@ test_that("the lookup adds generated variables after instrument variables", {
   rows <- .qt_ds_lookup(qre, "s1")
   expect_length(rows, 1)
   expect_equal(rows[[1]]$source, "generated")
-  expect_equal(rows[[1]]$resolved$question_text, "A constructed thing")
+  expect_equal(rows[[1]]$resolved$description, "A constructed thing")
   expect_length(.qt_ds_lookup(qre, "s1", generated = FALSE), 0)
 })
 
@@ -85,4 +85,32 @@ test_that("generated variables used in a survey are selected", {
     y = list(surveys_used = "s0")))
   expect_equal(names(.qt_generated_for_survey(gb, "s1")), "x")
   expect_equal(.qt_generated_for_survey(NULL, "s1"), list())
+})
+
+test_that("note, description and derivation are passed through as Markdown", {
+  e <- list(variable_id = "g", storage_type = "integer",
+            text = "Age in *years*", text_markdown = TRUE,
+            derivation_method = "Year minus `yearborn`",
+            note = "See [the report](https://example.org)")
+  html <- .qt_entry_html(e)
+  expect_true(all(c("::: {.qt-question-text .qt-description}", "Age in *years*",
+                    "**Derivation:** Year minus `yearborn`",
+                    "::: {.qt-note}",
+                    "**Note:** See [the report](https://example.org)") %in% html))
+  # raw HTML block is closed before and reopened after each Markdown block
+  expect_equal(sum(html == "```"), sum(html == "```{=html}"))
+
+  md <- .qt_entry_md(e)
+  expect_true("Age in *years*" %in% md)
+  expect_true("**Note:** See [the report](https://example.org)" %in% md)
+})
+
+test_that("question text stays escaped", {
+  e <- list(variable_id = "q", storage_type = "integer",
+            text = "Rate <your> *home*", text_markdown = FALSE)
+  html <- paste(.qt_entry_html(e), collapse = "\n")
+  expect_match(html, "Rate &lt;your&gt; *home*", fixed = TRUE)
+  expect_false(grepl(":::", html, fixed = TRUE))
+  md <- .qt_entry_md(e)
+  expect_true("Rate \\<your\\> \\*home\\*" %in% md)
 })

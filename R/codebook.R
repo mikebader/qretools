@@ -243,6 +243,8 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
       title          = res$title %||% res$option_title %||% "",
       storage_type   = na_null(ds$storage_type[i]) %||% "unclassified",
       text           = res$question_text %||% res$option_text %||% res$description,
+      text_markdown  = is.null(res$question_text %||% res$option_text) &&
+                       !is.null(res$description),
       value_labels   = NULL,
       value_label_id = na_null(ds$value_label_id[i]),
       surveys_used   = NULL,
