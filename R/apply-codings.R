@@ -15,7 +15,12 @@
 #'   Required.
 #'
 #' Generated variables in the processed survey (`qre$generated`; see
-#' [qt_derive()]) that are in the data are coded the same way.
+#' [qt_derive()]) and control variables that enter the data (preload variables
+#' and control variables set by compute items) are coded the same way.
+#'
+#' With `restricted = FALSE` (the default), columns of variables marked
+#' `restricted_access: true` -- and the options or parts of one -- are dropped
+#' from the data, with a message naming them.
 #'
 #' @return `data` with instrument and generated variables recoded (columns not in the
 #'   instrument are returned unchanged). A data frame of problems found is
@@ -53,7 +58,8 @@
 #'
 #' @export
 qt_apply_codings <- function(qre, data, value_labels, missing_codes = NULL,
-                             survey_id = NULL, config = NULL) {
+                             survey_id = NULL, restricted = FALSE,
+                             config = NULL) {
   if (!is.data.frame(data))
     stop("'data' must be a data frame", call. = FALSE)
   if (missing(value_labels) || is.null(value_labels))
@@ -69,7 +75,14 @@ qt_apply_codings <- function(qre, data, value_labels, missing_codes = NULL,
     stop("Cannot determine survey_id; supply 'survey_id'", call. = FALSE)
 
   mc     <- .qt_resolve_missing_codes(missing_codes, config)
-  lookup <- .qt_ds_lookup(qre, survey_id)
+  lookup <- .qt_ds_lookup(qre, survey_id, restricted = restricted)
+
+  drop <- intersect(attr(lookup, "restricted_ids"), names(data))
+  if (length(drop) > 0) {
+    data <- data[setdiff(names(data), drop)]
+    message(sprintf("Dropped %d restricted variable(s): %s",
+                    length(drop), paste(drop, collapse = ", ")))
+  }
 
   issues <- list()
   add <- function(variable_id, issue, detail = "") {

@@ -52,6 +52,9 @@
 #'   `variable_groups = TRUE` they go in their vargroup sections, tagged
 #'   "Constructed". Each lists the variables it is derived from, and each of
 #'   those gets a "See also" to it; names are linked in HTML and PDF output.
+#' @param restricted Logical. If `FALSE` (default), variables marked
+#'   `restricted_access: true` are left out of the codebook. `TRUE` includes
+#'   them, tagged "Restricted". The questionnaire is not affected.
 #' @param style Character string. HTML only. `"gitbook"` (default) renders a
 #'   `bookdown`-like page with a sidebar table of contents (needs the
 #'   \pkg{bookdown} package; falls back to `"document"` if it is not
@@ -111,6 +114,7 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
                         format = c("text", "html", "pdf"),
                         output_file = NULL, open = FALSE, title = NULL,
                         variable_groups = FALSE, generate_vars = TRUE,
+                        restricted = FALSE,
                         style = c("gitbook", "document"), css = NULL,
                         config = NULL, ...) {
   format   <- match.arg(format)
@@ -130,7 +134,8 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
   mc <- .qt_resolve_missing_codes(missing_codes, config)
   ds <- qt_data_summary(qre, data, value_labels = value_labels,
                         missing_codes = mc %||% FALSE, survey_id = survey_id,
-                        generate_vars = generate_vars, config = config)
+                        generate_vars = generate_vars,
+                        restricted = restricted, config = config)
   survey_id <- attr(ds, "survey_id")
 
   entries <- .qt_codebook_entries(ds, mc = mc,
@@ -266,6 +271,7 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
       },
       version_id     = na_null(ds$version_id[i]),
       generated      = identical(ds$source[i], "generated"),
+      restricted     = isTRUE(res$restricted_access),
       derived_from   = res$derived_from,
       derivation_method = res$derivation_method,
       derivation_script = res$derivation_script

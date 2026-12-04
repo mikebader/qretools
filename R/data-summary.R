@@ -33,6 +33,9 @@
 #' @param strict Logical. If `TRUE`, stop when the data and instrument do not
 #'   reconcile (questions missing from the data, or data columns not accounted
 #'   for). If `FALSE` (default), warn and report the problems in the result.
+#' @param restricted Logical. If `FALSE` (default), variables marked
+#'   `restricted_access: true` (and the options or parts of one) are left out
+#'   of the summary. `TRUE` includes them.
 #' @param generate_vars Logical. If `TRUE` (default), the survey's generated
 #'   variables (`qre$generated`) are summarized too, as rows with `source`
 #'   `"generated"`. Ones not in the data are reported. See [qt_derive()].
@@ -88,7 +91,8 @@
 #' @export
 qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL,
                             survey_id = NULL, strict = FALSE,
-                            generate_vars = TRUE, config = NULL) {
+                            generate_vars = TRUE, restricted = FALSE,
+                            config = NULL) {
   if (!is.data.frame(data))
     stop("'data' must be a data frame", call. = FALSE)
 
@@ -108,14 +112,17 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
   mc <- .qt_resolve_missing_codes(missing_codes, config)
 
   # 1. Lookup of instrument variables (version-resolved) ----------------------
-  lookup <- .qt_ds_lookup(qre, survey_id, generated = generate_vars)
+  lookup <- .qt_ds_lookup(qre, survey_id, generated = generate_vars,
+                          restricted = restricted)
 
   # 2. Summarize / reconcile each lookup row ----------------------------------
   recs <- lapply(lookup, .qt_ds_record, data = data,
                  value_labels = value_labels, mc = mc)
 
   # 3. Data columns not accounted for by the instrument -----------------------
-  known    <- vapply(lookup, function(r) r$variable_id, character(1))
+  # Restricted variables left out are not reported as unaccounted columns
+  known    <- c(vapply(lookup, function(r) r$variable_id, character(1)),
+                attr(lookup, "restricted_ids"))
   controls <- qre$indices$controls %||% character()
   extra    <- setdiff(names(data), known)
   for (nm in extra) {
@@ -169,13 +176,41 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
 #
 # One row per question variable (first occurrence). Children created by
 # `creates_variables` get their own rows. Each row keeps the version-resolved
-# definition in `resolved`. With `generated = TRUE`, the survey's generated
-# variables (qre$generated) follow, with source "generated".
-.qt_ds_lookup <- function(qre, survey_id, generated = TRUE) {
+# definition in `resolved`. Control-bank variables (qre$control_vars) are
+# placed where they enter the instrument -- preload variables first, compute
+# items' control variables at the compute item -- with source "control". With
+# `generated = TRUE`, the survey's generated variables (qre$generated) follow,
+# with source "generated". With `restricted = FALSE`, variables marked
+# `restricted_access: true` (and the options/parts of one) are left out; their
+# IDs are in attr(, "restricted_ids").
+.qt_ds_lookup <- function(qre, survey_id, generated = TRUE, restricted = TRUE) {
   rows <- list()
   seen <- character()
 
+  ctrl <- qre$control_vars %||% list()
+  add_controls <- function(ids, section_id) {
+    for (cid in intersect(as.character(unlist(ids)), names(ctrl))) {
+      if (cid %in% seen) next
+      seen <<- c(seen, cid)
+      rows[[length(rows) + 1]] <<- .qt_ds_bank_row(ctrl[[cid]], cid, survey_id,
+                                                   source = "control",
+                                                   section_id = section_id)
+    }
+  }
+  for (pi in qre$preload %||% list()) {
+    if (identical(pi$item_type, "preload_source")) {
+      add_controls(lapply(pi$items %||% list(), function(v) v$variable_id),
+                   "preload")
+    } else if (identical(pi$item_type, "compute")) {
+      add_controls(pi$provides, "preload")
+    }
+  }
+
   for (it in qre$items) {
+    if (identical(it$item_type, "compute")) {
+      add_controls(it$provides, it$section_id %||% NA_character_)
+      next
+    }
     if (!inherits(it, "qt_qitem")) next
     vid <- it$variable_id
     if (vid %in% seen) next
@@ -241,15 +276,29 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
 
   if (generated) {
     for (vid in setdiff(names(qre$generated %||% list()), seen)) {
-      rows[[length(rows) + 1]] <- .qt_ds_generated_row(qre$generated[[vid]],
-                                                       vid, survey_id)
+      rows[[length(rows) + 1]] <- .qt_ds_bank_row(qre$generated[[vid]],
+                                                  vid, survey_id)
     }
   }
+
+  restricted_ids <- character()
+  if (!restricted && length(rows) > 0) {
+    is_restr <- vapply(rows, function(r) isTRUE(r$resolved$restricted_access),
+                       logical(1))
+    parents  <- vapply(rows[is_restr], function(r) r$variable_id, character(1))
+    is_restr <- is_restr | vapply(rows, function(r) r$parent_id %in% parents,
+                                  logical(1))
+    restricted_ids <- vapply(rows[is_restr], function(r) r$variable_id,
+                             character(1))
+    rows <- rows[!is_restr]
+  }
+  attr(rows, "restricted_ids") <- restricted_ids
   rows
 }
 
-# Internal: lookup row for a generated variable ------------------------------
-.qt_ds_generated_row <- function(def, vid, survey_id) {
+# Internal: lookup row for a bank variable (generated or control) ------------
+.qt_ds_bank_row <- function(def, vid, survey_id, source = "generated",
+                            section_id = NA_character_) {
   versions <- def$versions
   if (is.null(versions) || length(versions) == 0) {
     version_id <- NA_character_; version_status <- "unversioned"; eff <- NULL
@@ -267,8 +316,8 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
   list(
     variable_id    = vid,
     parent_id      = NA_character_,
-    section_id     = NA_character_,
-    source         = "generated",
+    section_id     = section_id,
+    source         = source,
     storage_type   = res$storage_type %||% NA_character_,
     version_id     = version_id,
     version_status = version_status,
