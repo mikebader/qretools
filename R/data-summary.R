@@ -267,7 +267,7 @@ qt_data_summary <- function(qre, data, value_labels = NULL, missing_codes = NULL
                          else (kd$storage_type %||% NA_character_),
         version_id     = version_id,
         version_status = version_status,
-        value_label_id = kd$value_label_id %||% NA_character_,
+        value_label_id = .qt_child_label_id(kd, res) %||% NA_character_,
         role           = if (identical(storage, "composite")) "composite_child"
                          else "option",
         resolved       = kd

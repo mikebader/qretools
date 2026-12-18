@@ -81,8 +81,10 @@ in the data as values. The declared codes, plus any other negative value
 for \code{\link[=qt_zap_missing]{qt_zap_missing()}}. An integer variable holding non-whole values stays
 numeric (\code{non_integer_values}).
 \item \strong{character}: unchanged (a missing code such as \code{"-8"} stays as is).
-\item \strong{multiple_response} options: factors labelled with the \code{yesno_01} label
-set.
+\item \strong{multiple_response} options: factors labelled with the option's own
+\code{value_label_id}, or the question's \code{value_label_id} when the option has
+none. There is no default label set; an option with neither is an error
+when the bank is read.
 \item Composite variables, containers and control parameters are left alone.
 }
 }

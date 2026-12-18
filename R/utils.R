@@ -216,6 +216,39 @@
 }
 
 
+# Internal helper: value-label set ID declared by a child variable
+#
+# Resolution order (no hard-coded default; NULL when nothing is declared):
+#   1. the child's own value_label_id / value_labels_name (legacy alias)
+#   2. the parent question's value_label_id / value_labels_name
+.qt_child_label_id <- function(child, parent = NULL) {
+  pick <- function(x) {
+    if (is.list(x)) x$value_label_id %||% x$value_labels_name else NULL
+  }
+  pick(child) %||% pick(parent)
+}
+
+# Internal helper: resolved label-set ID for each child a question creates
+#
+# Named character vector (one element per child, in order); NA where neither
+# the child nor its parent declares a label set.
+.qt_child_label_ids <- function(var) {
+  kids <- .qt_ds_children(var)
+  if (length(kids) == 0) return(stats::setNames(character(), character()))
+  vapply(kids, function(k) .qt_child_label_id(k, var) %||% NA_character_,
+         character(1))
+}
+
+# Internal helper: is this (raw or constructed) variable a multiple_response?
+.qt_is_multiple_response <- function(var) {
+  type_val <- var$storage_type %||% var$variable_type
+  if (is.null(type_val) && !is.null(var$response_type)) {
+    type_val <- tryCatch(.qt_response_to_storage(var$response_type),
+                         error = function(e) NULL)
+  }
+  identical(type_val, "multiple_response")
+}
+
 # Internal helper: Validate question/variable structure
 #
 # Performs comprehensive validation of variables read from YAML.
@@ -331,6 +364,19 @@
           }
         }
       }
+
+      # Multiple-response options need an explicit label set: their own, or
+      # the question-level value_label_id. There is no default.
+      if (.qt_is_multiple_response(var)) {
+        ids <- .qt_child_label_ids(var)
+        no_label <- names(ids)[is.na(ids)]
+        if (length(no_label) > 0) {
+          errors <- c(errors,
+                      sprintf(
+                        "Variable '%s': option variable(s) without a value_label_id (set one on each option or on the question): %s",
+                        variable_id, paste(no_label, collapse = ", ")))
+        }
+      }
     }
   }
 
@@ -381,6 +427,17 @@
         if (!label_name %in% names(value_labels$labels)) {
           missing_labels <- c(missing_labels,
                               sprintf("  Variable '%s' references '%s'", variable_id, label_name))
+        }
+      }
+
+      # Option variables of a multiple_response question
+      if (.qt_is_multiple_response(var)) {
+        ids <- .qt_child_label_ids(var)
+        ids <- ids[!is.na(ids) & !ids %in% names(value_labels$labels)]
+        for (kid in names(ids)) {
+          missing_labels <- c(missing_labels,
+                              sprintf("  Option '%s' (of '%s') references '%s'",
+                                      kid, variable_id, ids[[kid]]))
         }
       }
     }
