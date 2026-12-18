@@ -44,8 +44,10 @@
 #'   for [qt_zap_missing()]. An integer variable holding non-whole values stays
 #'   numeric (`non_integer_values`).
 #' * **character**: unchanged (a missing code such as `"-8"` stays as is).
-#' * **multiple_response** options: factors labelled with the `yesno_01` label
-#'   set.
+#' * **multiple_response** options: factors labelled with the option's own
+#'   `value_label_id`, or the question's `value_label_id` when the option has
+#'   none. There is no default label set; an option with neither is an error
+#'   when the bank is read.
 #' * Composite variables, containers and control parameters are left alone.
 #'
 #' @seealso [qt_data_summary()], [qt_read_missing_codes()]
@@ -116,7 +118,7 @@ qt_apply_codings <- function(qre, data, value_labels, missing_codes = NULL,
             paste(res$undeclared, collapse = ", "))
 
     } else if (st %in% c("factor", "multiple_response")) {
-      vl_id <- if (st == "multiple_response") "yesno_01" else r$value_label_id
+      vl_id <- r$value_label_id
       set   <- if (!is.na(vl_id)) value_labels$labels[[vl_id]] else NULL
       if (is.null(set)) {
         add(vid, "no_label_set", if (is.na(vl_id)) "" else vl_id)

@@ -5,7 +5,8 @@
 * New `qt_apply_codings()`: applies declared storage types, value labels and
   missing codes to collected data. Missing codes stay in the data (factor
   levels, integer/numeric values, character strings) and are tagged for
-  `qt_zap_missing()`; multiple-response options use `yesno_01`. Problems are
+  `qt_zap_missing()`; multiple-response options use their own `value_label_id`
+  (or the question's). Problems are
   collected in `attr(, "qt_codings_report")`. Drops unused `purrr` from Imports.
 * New `qt_zap_missing()`: turns the missing codes left by `qt_apply_codings()`
   into `NA`.

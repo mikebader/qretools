@@ -175,6 +175,19 @@ qt_make_qvar <- function(var_data) {
         var_data$variable_id
       ), call. = FALSE)
     }
+
+    # Multiple-response options need an explicit label set: their own, or the
+    # question-level value_label_id. There is no default.
+    if (identical(var_data$storage_type, "multiple_response")) {
+      ids <- .qt_child_label_ids(var_data)
+      no_label <- names(ids)[is.na(ids)]
+      if (length(no_label) > 0) {
+        stop(sprintf(
+          "Variable '%s': option variable(s) without a value_label_id (set one on each option or on the question): %s",
+          var_data$variable_id, paste(no_label, collapse = ", ")
+        ), call. = FALSE)
+      }
+    }
   }
 
   # Validate surveys_used is character vector
