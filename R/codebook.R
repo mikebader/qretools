@@ -63,12 +63,18 @@
 #' @param css Character vector of CSS file paths or `NULL`. Applied after the
 #'   package's default stylesheet and the project's `css/codebook.css` (if it
 #'   exists; see [qt_copy_css()]), so later rules override earlier ones.
+#' @param warn_names Logical. If `TRUE`, the warning about variables that do
+#'   not reconcile between the instrument and the data lists every variable
+#'   name, grouped by problem, instead of counts only. Default:
+#'   `getOption("qretools.warn_names", FALSE)`. See [qt_unmatched()].
 #' @param ... Additional arguments passed to \code{rmarkdown::render()} for
 #'   HTML/PDF output.
 #'
 #' @return For \code{format = "text"} with no \code{output_file}: invisibly
 #'   returns the character vector of text lines. For all other cases: invisibly
-#'   returns the path to the output file.
+#'   returns the path to the output file. Either way the value carries
+#'   attributes recording the variables that did not reconcile between the
+#'   instrument and the data; read them with [qt_unmatched()].
 #'
 #' @details
 #' Each variable in the data is documented in instrument order, followed by
@@ -116,7 +122,9 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
                         variable_groups = FALSE, generate_vars = TRUE,
                         restricted = FALSE,
                         style = c("gitbook", "document"), css = NULL,
-                        config = NULL, ...) {
+                        config = NULL,
+                        warn_names = getOption("qretools.warn_names", FALSE),
+                        ...) {
   format   <- match.arg(format)
   group_by <- .qt_group_by_arg(variable_groups)
   style    <- match.arg(style)
@@ -135,7 +143,8 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
   ds <- qt_data_summary(qre, data, value_labels = value_labels,
                         missing_codes = mc %||% FALSE, survey_id = survey_id,
                         generate_vars = generate_vars,
-                        restricted = restricted, config = config)
+                        restricted = restricted, config = config,
+                        warn_names = warn_names)
   survey_id <- attr(ds, "survey_id")
 
   entries <- .qt_codebook_entries(ds, mc = mc,
@@ -151,7 +160,7 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
                                   !ds$source %in% "generated"]
   title <- title %||% paste0("Codebook: ", survey_id)
 
-  if (format == "text") {
+  res <- if (format == "text") {
     .qt_codebook_text(entries, survey = survey_id, title = title,
                       output_file = output_file, not_in_data = not_in_data,
                       group_by = group_by)
@@ -161,6 +170,11 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
                      not_in_data = not_in_data, group_by = group_by,
                      style = style, css = css, config = config, ...)
   }
+
+  # Keep what did not reconcile, for qt_unmatched()
+  attr(res, "qt_unmatched") <- attr(ds, "qt_unmatched")
+  attr(res, "qt_messages")  <- attr(ds, "qt_messages")
+  invisible(res)
 }
 
 

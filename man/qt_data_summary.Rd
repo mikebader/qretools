@@ -13,7 +13,8 @@ qt_data_summary(
   strict = FALSE,
   generate_vars = TRUE,
   restricted = FALSE,
-  config = NULL
+  config = NULL,
+  warn_names = getOption("qretools.warn_names", FALSE)
 )
 }
 \arguments{
@@ -55,6 +56,10 @@ of the summary. \code{TRUE} includes them.}
 
 \item{config}{A \code{qt_config} object or \code{NULL}; used only when \code{qre} is a
 \code{qt_qre} that needs processing.}
+
+\item{warn_names}{Logical. If \code{TRUE}, the warning about variables that do
+not reconcile lists every variable name, grouped by problem, instead of
+counts only. Default: \code{getOption("qretools.warn_names", FALSE)}.}
 }
 \value{
 An object of class \code{qt_data_summary}: a data frame with one row per
@@ -63,6 +68,10 @@ variable and columns \code{variable_id}, \code{parent_id}, \code{section_id}, \c
 \code{status}, \code{n}, \code{n_coded}, \code{n_na}, \code{flags}, and the list-column \code{summary}.
 \code{n} counts substantive responses (not \code{NA}, not a missing code),
 \code{n_coded} counts values that are missing codes, and \code{n_na} counts \code{NA}.
+
+Two attributes record what did not reconcile, whether or not a warning
+was shown: \code{qt_unmatched} (a data frame) and \code{qt_messages} (the warning
+text). Read them with \code{\link[=qt_unmatched]{qt_unmatched()}}.
 }
 \description{
 Builds a lookup of the questions in a processed survey, resolves the
@@ -108,5 +117,5 @@ ds[ds$status != "ok", ]
 
 }
 \seealso{
-\code{\link[=qt_read_missing_codes]{qt_read_missing_codes()}}, \code{\link[=qt_process]{qt_process()}}, \code{\link[=qt_codebook]{qt_codebook()}}
+\code{\link[=qt_unmatched]{qt_unmatched()}}, \code{\link[=qt_read_missing_codes]{qt_read_missing_codes()}}, \code{\link[=qt_process]{qt_process()}}, \code{\link[=qt_codebook]{qt_codebook()}}
 }
