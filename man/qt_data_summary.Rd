@@ -117,5 +117,6 @@ ds[ds$status != "ok", ]
 
 }
 \seealso{
-\code{\link[=qt_unmatched]{qt_unmatched()}}, \code{\link[=qt_read_missing_codes]{qt_read_missing_codes()}}, \code{\link[=qt_process]{qt_process()}}, \code{\link[=qt_codebook]{qt_codebook()}}
+\code{\link[=qt_unmatched]{qt_unmatched()}}, \code{\link[=qt_read_missing_codes]{qt_read_missing_codes()}}, \code{\link[=qt_process]{qt_process()}},
+\code{\link[=qt_codebook]{qt_codebook()}}
 }
