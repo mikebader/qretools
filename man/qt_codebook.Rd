@@ -22,6 +22,7 @@ qt_codebook(
   style = c("gitbook", "document"),
   css = NULL,
   config = NULL,
+  warn_names = getOption("qretools.warn_names", FALSE),
   ...
 )
 }
@@ -114,13 +115,20 @@ exists; see \code{\link[=qt_copy_css]{qt_copy_css()}}), so later rules override 
 \item{config}{A \code{qt_config} object or \code{NULL}; used only when \code{qre} is a
 \code{qt_qre} that needs processing.}
 
+\item{warn_names}{Logical. If \code{TRUE}, the warning about variables that do
+not reconcile between the instrument and the data lists every variable
+name, grouped by problem, instead of counts only. Default:
+\code{getOption("qretools.warn_names", FALSE)}. See \code{\link[=qt_unmatched]{qt_unmatched()}}.}
+
 \item{...}{Additional arguments passed to \code{rmarkdown::render()} for
 HTML/PDF output.}
 }
 \value{
 For \code{format = "text"} with no \code{output_file}: invisibly
 returns the character vector of text lines. For all other cases: invisibly
-returns the path to the output file.
+returns the path to the output file. Either way the value carries
+attributes recording the variables that did not reconcile between the
+instrument and the data; read them with \code{\link[=qt_unmatched]{qt_unmatched()}}.
 }
 \description{
 Document the data collected for one survey. Summarizes \code{data} against the

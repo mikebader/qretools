@@ -2,6 +2,13 @@
 
 ## Data documentation
 
+* New `qt_unmatched()`: returns the variables that `qt_data_summary()` or
+  `qt_codebook()` found in the instrument but not the data, or in the data
+  but not the instrument (`what = "table"`), or the warning text that was
+  issued (`what = "messages"`). Both functions keep this as attributes on
+  their result. New `warn_names` argument (default
+  `getOption("qretools.warn_names", FALSE)`) on both: list every variable
+  name in the warning, not counts only.
 * New `qt_apply_codings()`: applies declared storage types, value labels and
   missing codes to collected data. Missing codes stay in the data (factor
   levels, integer/numeric values, character strings) and are tagged for
