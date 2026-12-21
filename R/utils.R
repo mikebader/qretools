@@ -239,6 +239,62 @@
          character(1))
 }
 
+# Internal helper: ID of the companion text variable of an other_specify option
+#
+# `other_specify: {id: ...}`; defaults to "<option id>_text".
+.qt_other_specify_id <- function(option_id, os) {
+  id <- if (is.list(os)) os$id else NULL
+  if (is.character(id) && length(id) == 1 && nzchar(id)) id
+  else paste0(option_id, "_text")
+}
+
+# Internal helper: the other_specify options of a question
+#
+# List with one element per option that has an `other_specify` sub-object:
+# list(option_id, id, option, other). `id` is the companion variable's ID.
+.qt_other_specify_parts <- function(var) {
+  kids <- .qt_ds_children(var)
+  out  <- list()
+  for (kid in names(kids)) {
+    os <- kids[[kid]]$other_specify
+    if (isTRUE(os)) os <- list()
+    if (!is.list(os)) next
+    out[[length(out) + 1]] <- list(option_id = kid,
+                                   id        = .qt_other_specify_id(kid, os),
+                                   option    = kids[[kid]],
+                                   other     = os)
+  }
+  out
+}
+
+# Internal helper: documentation definition of a companion text variable
+#
+# The companion is documented as its own (character) variable. Its title is
+# `other_title`, then `other_label`, then "Specify"; like option variables,
+# it is not prefixed with the question's title.
+.qt_other_specify_def <- function(part, res) {
+  os  <- part$other
+  opt <- part$option
+  len <- os$character_length
+  opt_name <- opt$option_title %||% opt$option_text %||% part$option_id
+  list(
+    title            = os$other_title %||% os$other_label %||% "Specify",
+    storage_type     = "character",
+    question_text    = os$other_label %||% opt$option_text,
+    character_length = len,
+    surveys_used     = res$surveys_used,
+    vargroup         = res$vargroup,
+    universe         = res$universe,
+    restricted_access = isTRUE(res$restricted_access) ||
+                        isTRUE(opt$restricted_access),
+    other_specify_of = part$option_id,
+    note             = sprintf("Text entered by respondents who select \"%s\" (%s)%s.",
+                               opt_name, part$option_id,
+                               if (!is.null(len)) sprintf("; maximum length %s characters", len)
+                               else "")
+  )
+}
+
 # Internal helper: is this (raw or constructed) variable a multiple_response?
 .qt_is_multiple_response <- function(var) {
   type_val <- var$storage_type %||% var$variable_type
@@ -385,6 +441,27 @@
     dups <- names(variables)[duplicated(names(variables))]
     errors <- c(errors,
                 sprintf("Duplicate variable names found: %s", paste(unique(dups), collapse = ", ")))
+  }
+
+  # 4b. other_specify companion variables: unique, and not another variable
+  comp_ids <- character()
+  comp_by  <- character()
+  for (variable_id in names(variables)) {
+    parts <- .qt_other_specify_parts(variables[[variable_id]])
+    for (p in parts) {
+      comp_ids <- c(comp_ids, p$id)
+      comp_by  <- c(comp_by, p$option_id)
+    }
+  }
+  if (length(comp_ids) > 0) {
+    all_ids <- c(names(variables),
+                 unlist(lapply(variables, function(v) names(.qt_ds_children(v)))))
+    clash <- comp_ids[duplicated(comp_ids) | comp_ids %in% all_ids]
+    if (length(clash) > 0) {
+      errors <- c(errors,
+                  sprintf("other_specify variable ID '%s' (option '%s') is not unique or is already a variable",
+                          clash, comp_by[match(clash, comp_ids)]))
+    }
   }
 
   # 5. Version consistency (if versions present)

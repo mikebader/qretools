@@ -2,6 +2,13 @@
 
 ## Data documentation
 
+* `qt_data_summary()` and `qt_codebook()` now document the companion text
+  variable of an `other_specify` option as its own character variable, listed
+  right after its option, with its title (`other_title`, else `other_label`,
+  else "Specify"), a note naming the option it belongs to, and its maximum
+  length. Previously it appeared only as a data column not in the instrument.
+  The bank validator now requires companion IDs to be unique and not already
+  a variable.
 * New `qt_unmatched()`: returns the variables that `qt_data_summary()` or
   `qt_codebook()` found in the instrument but not the data, or in the data
   but not the instrument (`what = "table"`), or the warning text that was

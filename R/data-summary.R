@@ -317,6 +317,8 @@ qt_unmatched <- function(x, what = c("table", "messages")) {
     storage <- res$storage_type %||% NA_character_
     vl_id   <- res$value_label_id %||% res$value_labels_name %||% NA_character_
     kids    <- .qt_ds_children(res)
+    others  <- .qt_other_specify_parts(res)
+    names(others) <- vapply(others, function(p) p$option_id, character(1))
 
     rows[[length(rows) + 1]] <- list(
       variable_id    = vid,
@@ -351,6 +353,24 @@ qt_unmatched <- function(x, what = c("table", "messages")) {
                          else "option",
         resolved       = kd
       )
+
+      # other_specify: the companion text variable has its own data column,
+      # so it is documented as its own variable, right after its option
+      if (!is.null(others[[kid]])) {
+        p <- others[[kid]]
+        rows[[length(rows) + 1]] <- list(
+          variable_id    = p$id,
+          parent_id      = NA_character_,
+          section_id     = it$section_id %||% NA_character_,
+          source         = it$source %||% NA_character_,
+          storage_type   = "character",
+          version_id     = version_id,
+          version_status = version_status,
+          value_label_id = NA_character_,
+          role           = "variable",
+          resolved       = .qt_other_specify_def(p, res)
+        )
+      }
     }
   }
 
