@@ -317,8 +317,12 @@ qt_unmatched <- function(x, what = c("table", "messages")) {
     storage <- res$storage_type %||% NA_character_
     vl_id   <- res$value_label_id %||% res$value_labels_name %||% NA_character_
     kids    <- .qt_ds_children(res)
-    others  <- .qt_other_specify_parts(res)
-    names(others) <- vapply(others, function(p) p$option_id, character(1))
+    others  <- Filter(function(p) !is.null(p$id), .qt_other_specify_parts(res, vid))
+    own_os  <- Filter(function(p) is.na(p$option_id), others)
+    opt_os  <- stats::setNames(
+      Filter(function(p) !is.na(p$option_id), others),
+      vapply(Filter(function(p) !is.na(p$option_id), others),
+             function(p) p$option_id, character(1)))
 
     rows[[length(rows) + 1]] <- list(
       variable_id    = vid,
@@ -334,6 +338,14 @@ qt_unmatched <- function(x, what = c("table", "messages")) {
                        else "variable",
       resolved       = res
     )
+
+    # The question's own other_specify (an "Other (specify)" choice): the
+    # companion text variable has its own data column, so it is documented as
+    # its own variable, right after the question
+    for (p in own_os) {
+      rows[[length(rows) + 1]] <- .qt_ds_other_row(p, res, it, version_id,
+                                                  version_status)
+    }
 
     # Children of multiple_response / composite parents
     for (kid in names(kids)) {
@@ -354,22 +366,10 @@ qt_unmatched <- function(x, what = c("table", "messages")) {
         resolved       = kd
       )
 
-      # other_specify: the companion text variable has its own data column,
-      # so it is documented as its own variable, right after its option
-      if (!is.null(others[[kid]])) {
-        p <- others[[kid]]
-        rows[[length(rows) + 1]] <- list(
-          variable_id    = p$id,
-          parent_id      = NA_character_,
-          section_id     = it$section_id %||% NA_character_,
-          source         = it$source %||% NA_character_,
-          storage_type   = "character",
-          version_id     = version_id,
-          version_status = version_status,
-          value_label_id = NA_character_,
-          role           = "variable",
-          resolved       = .qt_other_specify_def(p, res)
-        )
+      # An option's companion text variable follows the option
+      if (!is.null(opt_os[[kid]])) {
+        rows[[length(rows) + 1]] <- .qt_ds_other_row(opt_os[[kid]], res, it,
+                                                    version_id, version_status)
       }
     }
   }
@@ -394,6 +394,22 @@ qt_unmatched <- function(x, what = c("table", "messages")) {
   }
   attr(rows, "restricted_ids") <- restricted_ids
   rows
+}
+
+# Internal: lookup row for an other_specify companion text variable
+.qt_ds_other_row <- function(p, res, it, version_id, version_status) {
+  list(
+    variable_id    = p$id,
+    parent_id      = NA_character_,
+    section_id     = it$section_id %||% NA_character_,
+    source         = it$source %||% NA_character_,
+    storage_type   = "character",
+    version_id     = version_id,
+    version_status = version_status,
+    value_label_id = NA_character_,
+    role           = "variable",
+    resolved       = .qt_other_specify_def(p, res)
+  )
 }
 
 # Internal: lookup row for a bank variable (generated or control) ------------
