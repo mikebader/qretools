@@ -239,6 +239,77 @@
          character(1))
 }
 
+# Internal helper: ID of the companion text variable of an other_specify
+#
+# `other_specify: {id: ...}`. There is no default: NULL when `id` is absent
+# (the bank validator reports that as an error).
+.qt_other_specify_id <- function(os) {
+  id <- if (is.list(os)) os$id else NULL
+  if (is.character(id) && length(id) == 1 && !is.na(id) && nzchar(id)) id else NULL
+}
+
+# Internal helper: the other_specify declarations of a question
+#
+# One element per declaration, in document order: first the question's own
+# `other_specify` (a question with an "Other (specify)" choice), then those of
+# its options (`creates_variables` / `variable_parts`). Each is
+# list(owner_id, option_id, id, option, other): `option_id` is NA for the
+# question's own; `id` is the companion variable's ID (NULL if not given).
+.qt_other_specify_parts <- function(var, var_id = var$variable_id) {
+  out <- list()
+  add <- function(owner, option_id, option, os) {
+    if (isTRUE(os)) os <- list()
+    if (!is.list(os)) return(invisible())
+    out[[length(out) + 1]] <<- list(owner_id  = owner,
+                                    option_id = option_id,
+                                    id        = .qt_other_specify_id(os),
+                                    option    = option,
+                                    other     = os)
+  }
+  add(var_id, NA_character_, var, var$other_specify)
+  kids <- .qt_ds_children(var)
+  for (kid in names(kids)) add(var_id, kid, kids[[kid]], kids[[kid]]$other_specify)
+  out
+}
+
+# Internal helper: documentation definition of a companion text variable
+#
+# The companion is documented as its own (character) variable. Its title is
+# `other_title` as given; otherwise `other_label` (or "Specify") after the
+# question's title, since a bare "Please specify" does not say what it
+# specifies.
+.qt_other_specify_def <- function(part, res) {
+  os   <- part$other
+  opt  <- part$option
+  len  <- os$character_length
+  q_title <- res$title
+  fallback <- os$other_label %||% "Specify"
+  title <- os$other_title %||%
+    if (!is.null(q_title) && nzchar(q_title)) paste0(q_title, ": ", fallback)
+    else fallback
+  len_txt <- if (!is.null(len)) sprintf("; maximum length %s characters", len) else ""
+  note <- if (is.na(part$option_id)) {
+    sprintf("Text specifying the response to %s%s.", part$owner_id, len_txt)
+  } else {
+    sprintf("Text entered by respondents who select \"%s\" (%s)%s.",
+            opt$option_title %||% opt$option_text %||% part$option_id,
+            part$option_id, len_txt)
+  }
+  list(
+    title            = title,
+    storage_type     = "character",
+    question_text    = os$other_label %||% (if (is.na(part$option_id)) NULL else opt$option_text),
+    character_length = len,
+    surveys_used     = res$surveys_used,
+    vargroup         = res$vargroup,
+    universe         = res$universe,
+    restricted_access = isTRUE(res$restricted_access) ||
+                        (!is.na(part$option_id) && isTRUE(opt$restricted_access)),
+    other_specify_of = if (is.na(part$option_id)) part$owner_id else part$option_id,
+    note             = note
+  )
+}
+
 # Internal helper: is this (raw or constructed) variable a multiple_response?
 .qt_is_multiple_response <- function(var) {
   type_val <- var$storage_type %||% var$variable_type
@@ -385,6 +456,35 @@
     dups <- names(variables)[duplicated(names(variables))]
     errors <- c(errors,
                 sprintf("Duplicate variable names found: %s", paste(unique(dups), collapse = ", ")))
+  }
+
+  # 4b. other_specify companion variables: every declaration needs an `id`,
+  # which must be unique and not another variable
+  comp_ids <- character()
+  comp_by  <- character()
+  for (variable_id in names(variables)) {
+    for (p in .qt_other_specify_parts(variables[[variable_id]], variable_id)) {
+      where <- if (is.na(p$option_id)) variable_id
+               else sprintf("%s (option '%s')", variable_id, p$option_id)
+      if (is.null(p$id)) {
+        errors <- c(errors,
+                    sprintf("Variable %s: other_specify requires an 'id' (the companion text variable)",
+                            where))
+      } else {
+        comp_ids <- c(comp_ids, p$id)
+        comp_by  <- c(comp_by, where)
+      }
+    }
+  }
+  if (length(comp_ids) > 0) {
+    all_ids <- c(names(variables),
+                 unlist(lapply(variables, function(v) names(.qt_ds_children(v)))))
+    clash <- unique(comp_ids[duplicated(comp_ids) | comp_ids %in% all_ids])
+    for (cid in clash) {
+      errors <- c(errors,
+                  sprintf("other_specify id '%s' (%s) is not unique or is already a variable",
+                          cid, comp_by[match(cid, comp_ids)]))
+    }
   }
 
   # 5. Version consistency (if versions present)
