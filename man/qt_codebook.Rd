@@ -23,6 +23,7 @@ qt_codebook(
   css = NULL,
   config = NULL,
   warn_names = getOption("qretools.warn_names", FALSE),
+  suppress_not_in_data = FALSE,
   ...
 )
 }
@@ -119,6 +120,10 @@ exists; see \code{\link[=qt_copy_css]{qt_copy_css()}}), so later rules override 
 not reconcile between the instrument and the data lists every variable
 name, grouped by problem, instead of counts only. Default:
 \code{getOption("qretools.warn_names", FALSE)}. See \code{\link[=qt_unmatched]{qt_unmatched()}}.}
+
+\item{suppress_not_in_data}{Logical. If \code{TRUE}, the codebook leaves out its
+list of instrument variables that are not in the data. Default \code{FALSE}.
+The list is still available from \code{\link[=qt_unmatched]{qt_unmatched()}}.}
 
 \item{...}{Additional arguments passed to \code{rmarkdown::render()} for
 HTML/PDF output.}

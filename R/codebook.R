@@ -67,6 +67,9 @@
 #'   not reconcile between the instrument and the data lists every variable
 #'   name, grouped by problem, instead of counts only. Default:
 #'   `getOption("qretools.warn_names", FALSE)`. See [qt_unmatched()].
+#' @param suppress_not_in_data Logical. If `TRUE`, the codebook leaves out its
+#'   list of instrument variables that are not in the data. Default `FALSE`.
+#'   The list is still available from [qt_unmatched()].
 #' @param ... Additional arguments passed to \code{rmarkdown::render()} for
 #'   HTML/PDF output.
 #'
@@ -124,6 +127,7 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
                         style = c("gitbook", "document"), css = NULL,
                         config = NULL,
                         warn_names = getOption("qretools.warn_names", FALSE),
+                        suppress_not_in_data = FALSE,
                         ...) {
   format   <- match.arg(format)
   group_by <- .qt_group_by_arg(variable_groups)
@@ -158,6 +162,7 @@ qt_codebook <- function(qre, data, value_labels = NULL, missing_codes = NULL,
 
   not_in_data <- ds$variable_id[ds$status == "missing_from_data" &
                                   !ds$source %in% "generated"]
+  if (isTRUE(suppress_not_in_data)) not_in_data <- character()
   title <- title %||% paste0("Codebook: ", survey_id)
 
   res <- if (format == "text") {

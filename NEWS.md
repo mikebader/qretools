@@ -11,6 +11,9 @@
   no default; the bank validator errors if it is missing, not unique, or already
   a variable. Previously these appeared only as data columns not in the
   instrument.
+* `qt_codebook()` gains `suppress_not_in_data` (default `FALSE`): `TRUE`
+  leaves the list of instrument variables not in the data out of the codebook
+  header. `qt_unmatched()` still returns them.
 * New `qt_unmatched()`: returns the variables that `qt_data_summary()` or
   `qt_codebook()` found in the instrument but not the data, or in the data
   but not the instrument (`what = "table"`), or the warning text that was
